@@ -31,7 +31,7 @@
 - [x] Test: ১৫টার মধ্যে ১৫টা pass (১৩টা model ছাড়া, ২টা আসল model দিয়ে)
 - Branch `task/fastapi-backend`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review Claude
 
-### ধাপ ৪: Model timeout (2026-12-23), READY, merge-এর অপেক্ষায়
+### ধাপ ৪: Model timeout (2026-12-23), সম্পন্ন, `main`-এ merge করা
 - [x] `/chat` মোট ১২০ সেকেন্ড পর্যন্ত অপেক্ষা করে, `MODEL_TIMEOUT_SECONDS` দিয়ে বদলানো যায়
 - [x] সময় পার হলে `504`, আর Ollama-ও উত্তর বানানো থামায়
 - [x] Model উত্তর বানানোর সময়ও `/health` সাড়া দেয়
