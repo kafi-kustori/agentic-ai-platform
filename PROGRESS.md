@@ -40,7 +40,7 @@
 - [x] Test: ২৮টার মধ্যে ২৮টা pass (২৬টা model ছাড়া, ২টা আসল model দিয়ে)
 - Branch `task/chat-timeout`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review Claude
 
-### ধাপ ৫: Calculator tool (2026-12-23), READY, merge-এর অপেক্ষায়
+### ধাপ ৫: Calculator tool (2026-12-23), সম্পন্ন, `main`-এ merge করা
 - [x] Model নিজে ঠিক করে calculator লাগবে কি না (LangGraph tool selection)
 - [x] `+ - * /`, বন্ধনী আর হিসাবের ক্রম, নিজেদের লেখা parser দিয়ে, `eval`/`exec` ছাড়া
 - [x] উত্তরের নিচে `Calculator: ... = ...` লাইনে tool-এর আসল result থাকে
