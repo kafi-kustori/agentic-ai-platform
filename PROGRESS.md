@@ -24,6 +24,13 @@
 - [x] LangGraph workflow, দুটো node
 - [x] Test: ৪টার মধ্যে ৪টা pass
 
+### ধাপ ৩: FastAPI backend (2026-12-23), READY, merge-এর অপেক্ষায়
+- [x] `GET /health` আর `POST /chat`, আগের LangGraph workflow দিয়েই চলে
+- [x] খালি prompt, Ollama বন্ধ, timeout আর model error সামলানো
+- [x] `main.py`-এর bug ঠিক: Ollama বন্ধ থাকলে এখন পরিষ্কার message দেখায়
+- [x] Test: ১৫টার মধ্যে ১৫টা pass (১৩টা model ছাড়া, ২টা আসল model দিয়ে)
+- Branch `task/fastapi-backend`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review Claude
+
 ## File
 
 | File | কাজ |
@@ -31,7 +38,9 @@
 | `main.py` | App চালানোর file |
 | `workflow.py` | LangGraph workflow |
 | `llm.py` | Ollama connection |
-| `test_workflow.py` | Test |
+| `api.py` | FastAPI backend |
+| `test_workflow.py`, `test_api.py` | Test |
+| `README.md` | Setup আর চালানোর নিয়ম |
 | `requirements.txt` | Package-এর version |
 
 ## Test-এর আসল output
@@ -41,6 +50,7 @@
 | What is 2 + 3? | `5` | 22.6 s |
 | Capital of Bangladesh? | `Dhaka` | 8.7 s |
 | In one sentence, what is an AI agent? | An AI agent is an autonomous system that interacts with its environment to achieve specific goals through decision-making and action execution. | 22.4 s |
+| API `/chat`: What is 2 + 3? | `{"response":"5"}` | 33.0 s |
 | খালি prompt | `Error: The prompt is empty.` | |
 
 ## নিজে চালাতে
@@ -57,4 +67,4 @@ cd "E:\Agentic AI\agentic-ai-platform"
 
 - `qwen3:4b` উত্তরের আগে সবসময় "চিন্তা" করে, তাই ছোট প্রশ্নেও কয়েক সেকেন্ড থেকে এক মিনিটের বেশি লাগতে পারে।
 - Model-এর প্রায় ৩৪% CPU-তে চলে, কারণ VRAM 4 GB।
-- FastAPI আর Uvicorn install করা আছে, কিন্তু API এখনও লেখা হয়নি।
+- Model-এর উত্তরের জন্য কোনো সময়সীমা দেওয়া নেই, তাই model আটকে গেলে request-ও অপেক্ষা করবে।

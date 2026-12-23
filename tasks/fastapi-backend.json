@@ -1,0 +1,17 @@
+{
+  "task": "fastapi-backend",
+  "branch": "task/fastapi-backend",
+  "worker": "Token Harbor coder (run_harbor_coder)",
+  "model": "coder (deepseek-v4.1-flash)",
+  "goal": "Expose the existing LangGraph workflow through a small FastAPI app.",
+  "scope": ["api.py (new)", "test_api.py (new)", "README.md (new)", "main.py (one except clause)", "requirements.txt (add httpx pin)"],
+  "acceptance": [
+    "GET /health returns 200 {\"status\": \"ok\"} without calling the model",
+    "POST /chat {\"prompt\": \"...\"} returns 200 {\"response\": \"...\"} using build_workflow()",
+    "Empty, whitespace-only or missing prompt returns 422 and never calls the model",
+    "Ollama unreachable returns 503, timeout 504, Ollama error response 502, all with a readable JSON detail",
+    "API tests use TestClient with a fake model and pass without Ollama",
+    "The existing 4 tests still pass; llm.py, workflow.py and test_workflow.py are unchanged"
+  ],
+  "out_of_scope": ["PDF", "calculator", "memory", "frontend", "extra agent features", "auth", "CORS"]
+}

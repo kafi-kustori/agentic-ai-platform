@@ -2,6 +2,8 @@
 
 import sys
 
+import httpx
+
 from workflow import build_workflow
 
 
@@ -12,7 +14,7 @@ def main() -> None:
         result = build_workflow().invoke({"user_input": prompt})
     except ValueError as error:
         sys.exit(f"Error: {error}")
-    except ConnectionError:
+    except httpx.ConnectError:
         sys.exit("Error: Ollama is not running. Start it from the Start menu.")
     print(f"AI: {result['response']}")
 
