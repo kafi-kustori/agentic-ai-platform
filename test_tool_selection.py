@@ -1,4 +1,5 @@
 import asyncio
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -280,6 +281,19 @@ def test_requests_on_same_workflow_do_not_share_messages():
     assert [next(iter(update)) for update in updates] == ["user_input", "ai_response"]
     assert updates[-1]["ai_response"]["response"] == "A plain answer."
     assert model.inputs[2] == "Tell me a fact."
+
+
+def test_mermaid_diagram_shows_calculator_transitions():
+    diagram = build_workflow(ScriptedModel([])).get_graph().draw_mermaid()
+    # "-->" is a fixed transition, "-.->" one that the model's answer decides.
+    transitions = set(re.findall(r"^\s*(\w+) (-->|-\.->) (\w+);$", diagram, re.M))
+    assert transitions == {
+        ("__start__", "-->", "user_input"),
+        ("user_input", "-->", "ai_response"),
+        ("ai_response", "-.->", "calculator"),
+        ("calculator", "-->", "ai_response"),
+        ("ai_response", "-.->", "__end__"),
+    }
 
 
 def test_get_agent_binds_calculator_and_prepends_system_prompt(monkeypatch):

@@ -148,6 +148,9 @@ def build_workflow(llm: Runnable | None = None):
     graph.add_node("calculator", ToolNode([calculator], name="calculator"))
     graph.add_edge(START, "user_input")
     graph.add_edge("user_input", "ai_response")
-    graph.add_conditional_edges("ai_response", _route_after_ai_response)
+    # The listed targets let draw_mermaid() show both paths.
+    graph.add_conditional_edges(
+        "ai_response", _route_after_ai_response, ["calculator", END]
+    )
     graph.add_edge("calculator", "ai_response")
     return graph.compile()
