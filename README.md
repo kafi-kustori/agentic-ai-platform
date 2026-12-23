@@ -60,6 +60,19 @@ The returned object has a `response` field with the model's answer. An answer ca
 
 For Bangla prompts, use the interactive docs page: Windows PowerShell 5.1 can garble non-English text in requests.
 
+### Model timeout
+
+`/chat` has a total response timeout, `MODEL_TIMEOUT_SECONDS`, with a default of 120 seconds. It limits the total time to produce an answer, including the model's thinking time. If the model does not answer in time, `/chat` returns `504`.
+
+Set it only for the current PowerShell window before starting uvicorn:
+
+```powershell
+$env:MODEL_TIMEOUT_SECONDS = "60"
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Restart the API after changing the value. A value that is not a positive number (for example `abc`, `0`, `-5`, `nan` or `inf`) stops startup with an error. The timeout does not apply to the CLI.
+
 ## Endpoints
 
 | Method | Path | Request body | Response |
@@ -76,7 +89,7 @@ For Bangla prompts, use the interactive docs page: Windows PowerShell 5.1 can ga
 | 422 | `prompt` is missing, empty or only whitespace |
 | 502 | Ollama returned an error, for example the model is not installed |
 | 503 | Ollama is not running or cannot be reached, or the connection was interrupted |
-| 504 | The model request timed out |
+| 504 | The model did not answer within `MODEL_TIMEOUT_SECONDS` (default 120 seconds), including its thinking time |
 
 ## Run the tests
 

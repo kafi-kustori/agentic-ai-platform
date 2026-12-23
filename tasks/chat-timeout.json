@@ -1,0 +1,17 @@
+{
+  "task": "chat-timeout",
+  "branch": "task/chat-timeout",
+  "worker": "Token Harbor coder (run_harbor_coder)",
+  "model": "coder (deepseek-v4.1-flash)",
+  "goal": "Limit the total time /chat waits for the model, without blocking the event loop.",
+  "finding": "ChatOllama streams internally, so an httpx client timeout only limits the gap between chunks: with timeout=3 a call still succeeded after 21 s. A total deadline (asyncio.timeout) is required.",
+  "scope": ["api.py", "workflow.py (async variant of the AI node)", "test_api.py", "README.md", "PROGRESS.md (by the reviewer)"],
+  "acceptance": [
+    "MODEL_TIMEOUT_SECONDS sets the limit; default 120; an invalid value stops startup with a clear message",
+    "Exceeding the total time returns 504 with a JSON detail and cancels the model call",
+    "Ollama unavailable still returns 503, empty prompt 422, success 200",
+    "/health answers while a /chat request is waiting",
+    "Timeout tests use a mocked slow model and finish in well under a second",
+    "main.py, llm.py and test_workflow.py are unchanged and synchronous build_workflow().invoke() still works"
+  ]
+}
