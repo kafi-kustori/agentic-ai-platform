@@ -2,7 +2,7 @@
 
 University project: **Intelligent Agentic AI Platform for Autonomous Task Execution and Decision Support**.
 
-The project runs fully locally with Ollama and the `qwen3:4b` model. A prompt goes through a LangGraph workflow (input cleanup node, then model answer node). It can be used from the command line or through a FastAPI backend.
+The project runs fully locally with Ollama and the `qwen3:4b` model. A prompt goes through a LangGraph workflow (input cleanup node, then model answer node, with an optional calculator step when the model decides it is needed). It can be used from the command line or through a FastAPI backend.
 
 ## Prerequisites
 
@@ -31,6 +31,18 @@ Without a prompt, the program asks for one:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
+```
+
+## Calculator tool
+
+The model itself decides when a request needs the calculator. It supports decimal numbers, `+`, `-`, `*`, `/`, parentheses and unary `+`/`-`. The expression is parsed by the project's own parser without `eval`.
+
+When a calculation succeeds, the response includes a `Calculator: <expression> = <result>` line built from the real tool output. Results are exact; only decimals that never end are rounded (`1 / 3` gives `0.33333333333`). A calculation needs two model calls, so it takes longer (about a minute on a 4 GB GPU).
+
+For example, ask `What is (125 * 48 + 300) / 7?`. To see the executed steps:
+
+```powershell
+.\.venv\Scripts\python.exe -c "from workflow import build_workflow; [print(s) for s in build_workflow().stream({'user_input': 'What is (125 * 48 + 300) / 7?'}, stream_mode='updates')]"
 ```
 
 ## Run the API

@@ -1,0 +1,22 @@
+{
+  "task": "calculator-tool",
+  "branch": "task/calculator-tool",
+  "worker": "Token Harbor coder (run_harbor_coder)",
+  "model": "coder (deepseek-v4.1-flash)",
+  "goal": "Let the agent decide on its own when a request needs the calculator, run it, and use the result in the answer.",
+  "findings": [
+    "qwen3:4b chose correctly in every probe: it called the tool for calculations and word problems, and not for normal questions.",
+    "Without instructions it re-derives the result in its final answer, so the workflow itself adds the real tool result to the response.",
+    "One request needs two model calls: about 60 s in the probe, within the 120 s limit."
+  ],
+  "scope": ["calculator.py (new)", "workflow.py", "test_calculator.py (new)", "test_tool_selection.py (new)", "README.md", "PROGRESS.md (by the reviewer)"],
+  "acceptance": [
+    "+ - * / with parentheses, precedence and unary signs; exact results (0.1 + 0.2 = 0.3)",
+    "No eval, exec, compile or ast; invalid input and division by zero give a clear error",
+    "The model selects the tool through bind_tools; no keyword or regex routing of the user's prompt",
+    "The final response contains the real calculator result, even if the model's text does not",
+    "Normal chat runs exactly the same two steps as before",
+    "/chat, its JSON shape, error codes and timeout are unchanged; api.py, llm.py, main.py, test_api.py and test_workflow.py are unchanged",
+    "All 28 existing tests pass"
+  ]
+}

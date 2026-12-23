@@ -5,8 +5,10 @@
 ## এখন যা চলে
 
 ```
-আপনার prompt → user_input node → ai_response node → উত্তর
-                                   (qwen3:4b, local Ollama)
+আপনার prompt → user_input → ai_response → উত্তর
+(CLI বা API)               (qwen3:4b)
+                             ↓     ↑
+                            calculator   (model নিজে দরকার মনে করলে)
 ```
 
 ## কী কী হয়েছে
@@ -38,6 +40,14 @@
 - [x] Test: ২৮টার মধ্যে ২৮টা pass (২৬টা model ছাড়া, ২টা আসল model দিয়ে)
 - Branch `task/chat-timeout`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review Claude
 
+### ধাপ ৫: Calculator tool (2026-12-23), READY, merge-এর অপেক্ষায়
+- [x] Model নিজে ঠিক করে calculator লাগবে কি না (LangGraph tool selection)
+- [x] `+ - * /`, বন্ধনী আর হিসাবের ক্রম, নিজেদের লেখা parser দিয়ে, `eval`/`exec` ছাড়া
+- [x] উত্তরের নিচে `Calculator: ... = ...` লাইনে tool-এর আসল result থাকে
+- [x] শূন্য দিয়ে ভাগ আর ভুল expression সামলানো
+- [x] Test: ৯১টার মধ্যে ৯১টা pass (৮৭টা model ছাড়া, ৪টা আসল model দিয়ে)
+- Branch `task/calculator-tool`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review Claude
+
 ## File
 
 | File | কাজ |
@@ -45,8 +55,9 @@
 | `main.py` | App চালানোর file |
 | `workflow.py` | LangGraph workflow |
 | `llm.py` | Ollama connection |
+| `calculator.py` | Calculator tool |
 | `api.py` | FastAPI backend |
-| `test_workflow.py`, `test_api.py` | Test |
+| `test_workflow.py`, `test_api.py`, `test_calculator.py`, `test_tool_selection.py` | Test |
 | `README.md` | Setup আর চালানোর নিয়ম |
 | `requirements.txt` | Package-এর version |
 
@@ -59,6 +70,9 @@
 | In one sentence, what is an AI agent? | An AI agent is an autonomous system that interacts with its environment to achieve specific goals through decision-making and action execution. | 22.4 s |
 | API `/chat`: What is 2 + 3? | `{"response":"5"}` | 33.0 s |
 | API `/chat`, সীমা ৩ সেকেন্ড, লম্বা essay | `504`, The model did not respond in time. | 3.7 s |
+| API `/chat`: What is 4827.35 * 916 - 12877 / 8? | `4420242.975`, calculator চলেছে | 52.0 s |
+| API `/chat`: In which year did Bangladesh become independent? | Bangladesh became independent in 1971. (calculator লাগেনি) | 26.8 s |
+| API `/chat`: Use the calculator to work out 144 / (12 - 12). | ... division by zero, which is undefined. | 66.6 s |
 | খালি prompt | `Error: The prompt is empty.` | |
 
 ## নিজে চালাতে
@@ -68,11 +82,13 @@
 ```powershell
 cd "E:\Agentic AI\agentic-ai-platform"
 .\.venv\Scripts\python.exe main.py "আপনার প্রশ্ন"
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
 .\.venv\Scripts\python.exe -m pytest -v -s
 ```
 
 ## জানা সীমাবদ্ধতা
 
 - `qwen3:4b` উত্তরের আগে সবসময় "চিন্তা" করে, তাই ছোট প্রশ্নেও কয়েক সেকেন্ড থেকে এক মিনিটের বেশি লাগতে পারে।
+- হিসাবের প্রশ্নে model দুবার চলে, তাই প্রায় এক মিনিট লাগে। কঠিন প্রশ্নে ১২০ সেকেন্ডের সীমা পার হতে পারে।
 - Model-এর প্রায় ৩৪% CPU-তে চলে, কারণ VRAM 4 GB।
 - Timeout শুধু API-র `/chat`-এ কাজ করে, `main.py`-তে নয়।
