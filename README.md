@@ -86,7 +86,13 @@ $env:MODEL_TIMEOUT_SECONDS = "60"
 .\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-Restart the API after changing the value. A value that is not a positive number (for example `abc`, `0`, `-5`, `nan` or `inf`) stops startup with an error. The timeout does not apply to the CLI.
+Restart the API after changing the value. A value that is not a positive number (for example `abc`, `0`, `-5`, `nan` or `inf`) stops startup with an error.
+
+### Thinking limit
+
+`qwen3:4b` thinks before it answers, and sometimes it keeps thinking for minutes about a simple question. In `/chat`, each model call may therefore think for at most 40 seconds (`MAX_THINKING_SECONDS` in `workflow.py`). If it is still thinking then, the call is stopped and the model is asked again in a way that makes it answer directly. It can still use the calculator.
+
+The model is never stopped while Ollama is loading it, and an answer that has started is not cut by this limit. The timeout and the thinking limit do not apply to the CLI.
 
 ## Ask questions about a PDF
 
@@ -151,7 +157,7 @@ For `/chat`:
 | 422 | `prompt` is missing, empty or only whitespace |
 | 502 | Ollama returned an error, for example the model is not installed |
 | 503 | Ollama is not running or cannot be reached, or the connection was interrupted |
-| 504 | The model did not answer within `MODEL_TIMEOUT_SECONDS` (default 120 seconds), including its thinking time |
+| 504 | The model did not answer within `MODEL_TIMEOUT_SECONDS` (default 120 seconds), including its thinking time, or its direct answer was unusable |
 
 For `/documents`:
 

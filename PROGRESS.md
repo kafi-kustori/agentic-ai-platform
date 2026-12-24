@@ -69,6 +69,14 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 - [x] Test: ২২০টার মধ্যে ২২০টা pass (২০৩টা model ছাড়া, ১৭টা আসল model দিয়ে)
 - Branch `task/pdf-knowledge`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর prompt ঠিক করা Claude (model `claude-opus-5-6`)
 
+### ধাপ ৮: `/chat`-এ মাঝে মাঝে 504 আসা ঠিক করা (2026-12-24), READY, merge-এর অপেক্ষায়
+- [x] কারণ: `qwen3:4b`-এর "চিন্তা"র কোনো সীমা ছিল না। "What is 2 + 3?"-এর মতো একই প্রশ্নে কখনো ২০৬, কখনো ১৯৬৬ token চিন্তা করে
+- [x] এখন একবারে সর্বোচ্চ ৪০ সেকেন্ড চিন্তা করে। তখনও শেষ না হলে থামিয়ে সরাসরি উত্তর চাওয়া হয়, দরকার হলে calculator দিয়ে
+- [x] Model load হওয়ার সময় থামানো হয় না, কারণ তাতে Ollama আবার গোড়া থেকে load করে
+- [x] ১২০ সেকেন্ডের default সীমা, GPU setting, system prompt আর PDF feature বদলানো হয়নি
+- [x] Test: ২৪৫টার মধ্যে ২৪৫টা pass (২২৭টা model ছাড়া, ১৮টা আসল model দিয়ে), আগের ২২০টা test বদলানো হয়নি
+- Branch `task/chat-timeout-investigation`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর ছোট ঠিক করা Claude (model `claude-opus-5-6`)
+
 ## File
 
 | File | কাজ |
@@ -77,12 +85,13 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 | `workflow.py` | LangGraph workflow |
 | `llm.py` | Ollama connection |
 | `calculator.py` | Calculator tool |
+| `direct_answer.py` | Model বেশি সময় চিন্তা করলে সরাসরি উত্তর নেওয়া |
 | `api.py` | FastAPI backend |
 | `pdf_reader.py` | PDF থেকে লেখা বের করা আর ছোট অংশে ভাগ করা |
 | `document_store.py` | লেখা আর vector SQLite-এ রাখা, খোঁজা, মোছা |
 | `document_agent.py` | PDF-এর অংশ থেকে উত্তর বানানো আর উৎস মিলিয়ে দেখা |
 | `samples/nist-cloud-computing.pdf` | Test আর demo-র PDF (৭ page) |
-| `test_workflow.py`, `test_api.py`, `test_calculator.py`, `test_tool_selection.py` | Test |
+| `test_workflow.py`, `test_api.py`, `test_calculator.py`, `test_tool_selection.py`, `test_direct_answer.py` | Test |
 | `test_pdf_reader.py`, `test_document_store.py`, `test_document_agent.py`, `test_documents_api.py`, `test_documents_live.py` | PDF-এর test |
 | `README.md` | Setup আর চালানোর নিয়ম |
 | `requirements.txt` | Package-এর version |
@@ -100,6 +109,21 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 | API `/chat`: In which year did Bangladesh become independent? | Bangladesh became independent in 1971. (calculator লাগেনি) | 26.8 s |
 | API `/chat`: Use the calculator to work out 144 / (12 - 12). | ... division by zero, which is undefined. | 66.6 s |
 | খালি prompt | `Error: The prompt is empty.` | |
+
+### `/chat`-এর সময়, ঠিক করার আগে ও পরে (আসল model, API দিয়ে)
+
+| Prompt | আগে | পরে |
+|---|---|---|
+| What is 2 + 3? Reply with only the number. (প্রথম request, model load করা ছিল না) | `504`, 120.6 s | `5`, 48.0 s |
+| What is the capital of Bangladesh? Reply with one word. | `Dhaka`, 6.8 s | `Dhaka`, 6.8 s |
+| What is 2 + 3? (আবার) | `5`, 27.8 s | `5`, 47.3 s |
+| What is the capital of Bangladesh? (আবার) | `Dhaka`, 8.8 s | `Dhaka`, 6.8 s |
+| What is 4827.35 * 916 - 12877 / 8? | `4420242.975`, 79.0 s | `4420242.975`, 65.2 s |
+| দুটো প্রশ্ন একসাথে (capital আর AI agent) | 12.6 s আর 29.0 s | 6.5 s আর 17.2 s |
+
+- দুবারই একই প্রশ্ন, একই ক্রমে। একবার করে মাপা, আর model-এর চিন্তার সময় প্রতিবার আলাদা হয়। তাই মূল তফাত প্রথম সারিতে: 504-এর জায়গায় উত্তর।
+- ঠিক করার পরে ১২টা মিশ্র প্রশ্ন (২টা বাংলায়, ৭টা হিসাবের) পরপর চালানো হয়েছে: ১২টাই ঠিক উত্তর, 504 একটাও নয়, মাঝামাঝি 55.2 s, সবচেয়ে বেশি 102.1 s। তখন GPU ৮৯ °C গরম, speed সেকেন্ডে ১৭ token থেকে ৪-৮-এ নেমেছিল।
+- ৪০ সেকেন্ডে থামানো call-গুলোর পরে সরাসরি উত্তর আসতে 1.4 থেকে 13.6 s লেগেছে।
 
 ### PDF-এর পরীক্ষা (আসল model দিয়ে)
 
@@ -133,7 +157,7 @@ PDF নিয়ে প্রশ্ন করার নিয়ম `README.md`-
 ## জানা সীমাবদ্ধতা
 
 - `qwen3:4b` উত্তরের আগে সবসময় "চিন্তা" করে, তাই ছোট প্রশ্নেও কয়েক সেকেন্ড থেকে এক মিনিটের বেশি লাগতে পারে।
-- হিসাবের প্রশ্নে model দুবার চলে, তাই প্রায় এক মিনিট লাগে। কঠিন প্রশ্নে ১২০ সেকেন্ডের সীমা পার হতে পারে।
+- হিসাবের প্রশ্নে model দুবার চলে, তাই প্রায় এক মিনিট লাগে, GPU খুব গরম থাকলে দেড় মিনিটের বেশি।
 - Model-এর প্রায় ৩৪% CPU-তে চলে, কারণ VRAM 4 GB।
 - Timeout শুধু API-তে কাজ করে (`/chat` আর PDF-এর প্রশ্ন), `main.py`-তে নয়।
 - PDF-এর feature শুধু ইংরেজি PDF দিয়ে পরীক্ষা করা। Scan করা, password দেওয়া, ১০ MB-এর বড় বা ৫০ page-এর বেশি PDF নেয় না।
@@ -141,4 +165,5 @@ PDF নিয়ে প্রশ্ন করার নিয়ম `README.md`-
 - প্রায় একই রকম দুটো বাক্য থাকলে model ভুলটা থেকে উত্তর দিতে পারে, আর উৎসের বাক্য কখনো পাশের বাক্য হয়। দরকারি উত্তর PDF-এর page খুলে মিলিয়ে নিতে হবে।
 - একবারে একটা PDF নিয়ে প্রশ্ন করা যায়, আর আগের প্রশ্ন মনে রাখে না।
 - GPU ৮৫ °C-এর বেশি গরম হলে laptop নিজে speed কমায়, তখন উত্তরে প্রায় ২-৩ গুণ সময় লাগে।
-- `/chat`-এ model একই প্রশ্নে কখনো ২০০, কখনো ২০০০ token "চিন্তা" করে। তাই সহজ প্রশ্নেও কখনো ১২০ সেকেন্ডের সীমা পার হয়ে `504` আসে। PDF feature ছাড়াও (`main`-এ) এমন হয়।
+- `/chat`-এ চিন্তা ৪০ সেকেন্ডে থামালে model কম ভেবে উত্তর দেয়, তাই কঠিন প্রশ্নে ভুলের ঝুঁকি একটু বেশি। এক প্রশ্নে কয়েকটা আলাদা হিসাব চাইলে সব কটা তখন calculator-এ না-ও যেতে পারে।
+- 504 এখনও আসতে পারে, যদি GPU খুব গরম থাকে, model load হতে অনেক দেরি হয় বা কয়েকজন একসাথে প্রশ্ন করে। Ollama একবারে একটা প্রশ্নের উত্তর দেয়, বাকিগুলো লাইনে থাকে।

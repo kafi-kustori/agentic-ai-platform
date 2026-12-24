@@ -1,0 +1,33 @@
+{
+  "task": "chat-timeout-investigation",
+  "branch": "task/chat-timeout-investigation",
+  "worker": "Token Harbor coder (run_harbor_coder)",
+  "model": "coder (deepseek-v4.1-flash)",
+  "goal": "POST /chat must not end in a 504 just because qwen3:4b keeps thinking. Requests that work today keep working the same way.",
+  "findings": [
+    "Root cause: qwen3:4b has no limit on its thinking, and the length changes from run to run. 'What is 2 + 3? Reply with only the number.' took 206, 318, 919+, 1133+, 1555+ and 1966 thinking tokens with the same settings (+ means cut off by the 120 s timeout).",
+    "The model argues with itself ('call the calculator' against 'reply with only the number'): 21 times 'wait' in one reply.",
+    "The length depends on what Ollama handled just before: with the same prompt cached it was always 206 tokens, after another chat prompt it was long.",
+    "Long calls ran at 7 to 14 tokens per second, so the 120 seconds were over after 900 to 1600 tokens.",
+    "Not the cause: loading the model (usually 5 s; 31 s and 79 s were seen when the RAM was full), FastAPI and LangGraph (under 1 s), retries (there are none), the timeout itself (Ollama stops at once and the next request starts after 0.4 s).",
+    "Requests are answered one at a time, so waiting for another request counts towards the timeout.",
+    "A closed <think></think> block does not stop the thinking in /chat; the model then thinks inside the answer. A JSON schema does stop it: 17 of 18 questions right (the miss was a Bangla one), and 8 of 8, six of them Bangla, once the English answer is written first. Every calculation used the calculator. 1 to 20 seconds.",
+    "60 of 76 earlier /chat model calls finished within 40 seconds."
+  ],
+  "design": [
+    "The model thinks as before. If one model call is still thinking after 40 seconds, it is stopped and asked again with a JSON schema, which makes it answer directly.",
+    "Only thinking is limited: once the answer or a tool call has started, there is no extra limit.",
+    "The model is never stopped before its first token. Ollama aborts loading when a request is stopped during loading ('client connection closed before llama-server finished loading, aborting load') and has to start again.",
+    "Only the async path (the API) changes. The CLI has no timeout and keeps the old path."
+  ],
+  "parts": {
+    "worker": ["direct_answer.py", "workflow.py (get_agent only)", "test_direct_answer.py"],
+    "reviewer": ["README.md", "PROGRESS.md", "live measurements", "small fixes after the review: first-token rule, direct model created once (0.6 s each time), three more tests"]
+  },
+  "acceptance": [
+    "All 220 existing tests pass unchanged",
+    "The 120 second default, llm.py, the GPU settings, SYSTEM_PROMPT, api.py and all PDF files are unchanged",
+    "A calculator question whose two model calls both think too long still finishes within 120 seconds",
+    "The stopped generation is really cancelled in Ollama"
+  ]
+}

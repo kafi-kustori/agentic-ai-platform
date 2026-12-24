@@ -1,5 +1,6 @@
 """LangGraph workflow: user input, model answer, and an optional calculator tool."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Annotated, TypedDict
 
@@ -9,6 +10,7 @@ from langchain_core.messages import (
     HumanMessage,
     SystemMessage,
     ToolMessage,
+    message_chunk_to_message,
 )
 from langchain_core.runnables import Runnable, RunnableLambda
 from langgraph.graph import END, START, StateGraph
@@ -16,11 +18,14 @@ from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 
 from calculator import calculator
+from direct_answer import answer_directly
 from document_agent import get_document_agent
 from document_store import Excerpt
 from llm import get_llm
 
 MAX_TOOL_ROUNDS = 5
+# Two model calls plus the direct answers must fit into the 120 second limit of /chat.
+MAX_THINKING_SECONDS = 40.0
 SYSTEM_PROMPT = (
     "You are a helpful general assistant. Answer briefly, from your own knowledge. "
     "When a request needs arithmetic, call the calculator instead of working it out "
@@ -61,7 +66,30 @@ def get_agent() -> Runnable:
             messages = list(model_input)
         return [SystemMessage(content=SYSTEM_PROMPT), *messages]
 
-    return RunnableLambda(add_system_message) | get_llm().bind_tools([calculator])
+    agent = RunnableLambda(add_system_message) | get_llm().bind_tools([calculator])
+
+    async def run_agent(model_input: str | list[AnyMessage]) -> AIMessage:
+        """Let the model think for a limited time, then make it answer directly."""
+        deadline = asyncio.get_running_loop().time() + MAX_THINKING_SECONDS
+        reply = None
+        try:
+            async with asyncio.timeout(None) as limit:
+                async for chunk in agent.astream(model_input):
+                    if reply is None:
+                        # Not before the first token: a request that is stopped while
+                        # Ollama loads the model makes it start loading again.
+                        limit.reschedule(deadline)
+                    if chunk.text or chunk.tool_calls:
+                        limit.reschedule(None)  # the answer itself may take longer
+                    reply = chunk if reply is None else reply + chunk
+            return message_chunk_to_message(reply)
+        except TimeoutError:
+            if not limit.expired():
+                raise
+        return await answer_directly(add_system_message(model_input))
+
+    # The CLI has no time limit, so its sync path stays as it is.
+    return RunnableLambda(agent.invoke, afunc=run_agent)
 
 
 def _model_input(state: WorkflowState) -> str | WorkflowState | list[AnyMessage]:
