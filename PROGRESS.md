@@ -1,6 +1,6 @@
 # Progress: Intelligent Agentic AI Platform
 
-শেষ update: 2026-12-24
+শেষ update: 2026-12-25
 
 ## এখন যা চলে
 
@@ -69,7 +69,7 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 - [x] Test: ২২০টার মধ্যে ২২০টা pass (২০৩টা model ছাড়া, ১৭টা আসল model দিয়ে)
 - Branch `task/pdf-knowledge`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর prompt ঠিক করা Claude (model `claude-opus-5-6`)
 
-### ধাপ ৮: `/chat`-এ মাঝে মাঝে 504 আসা ঠিক করা (2026-12-24), READY, merge-এর অপেক্ষায়
+### ধাপ ৮: `/chat`-এ মাঝে মাঝে 504 আসা ঠিক করা (2026-12-24), সম্পন্ন, `main`-এ merge করা
 - [x] কারণ: `qwen3:4b`-এর "চিন্তা"র কোনো সীমা ছিল না। "What is 2 + 3?"-এর মতো একই প্রশ্নে কখনো ২০৬, কখনো ১৯৬৬ token চিন্তা করে
 - [x] এখন একবারে সর্বোচ্চ ৪০ সেকেন্ড চিন্তা করে। তখনও শেষ না হলে থামিয়ে সরাসরি উত্তর চাওয়া হয়, দরকার হলে calculator দিয়ে
 - [x] Model load হওয়ার সময় থামানো হয় না, কারণ তাতে Ollama আবার গোড়া থেকে load করে
