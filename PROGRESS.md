@@ -48,7 +48,7 @@
 - [x] Test: ৯১টার মধ্যে ৯১টা pass (৮৭টা model ছাড়া, ৪টা আসল model দিয়ে)
 - Branch `task/calculator-tool`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review Claude
 
-### ধাপ ৬: Workflow diagram ঠিক করা (2026-12-23), READY, merge-এর অপেক্ষায়
+### ধাপ ৬: Workflow diagram ঠিক করা (2026-12-23), সম্পন্ন, `main`-এ merge করা
 - [x] `draw_mermaid()`-এর ছবিতে এখন calculator-এ যাওয়া আর ফেরার তীর আসে
 - [x] Workflow চলার নিয়ম বদলায়নি, আগে ও পরের ধাপ আর ফলাফল হুবহু এক
 - [x] Test: ৯২টার মধ্যে ৯২টা pass (৮৮টা model ছাড়া, ৪টা আসল model দিয়ে)
