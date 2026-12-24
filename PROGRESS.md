@@ -1,6 +1,6 @@
 # Progress: Intelligent Agentic AI Platform
 
-শেষ update: 2026-12-23
+শেষ update: 2026-12-24
 
 ## এখন যা চলে
 
@@ -9,6 +9,10 @@
 (CLI বা API)               (qwen3:4b)
                              ↓     ↑
                             calculator   (model নিজে দরকার মনে করলে)
+
+PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_response → উত্তর + page + উৎসের বাক্য
+(API)                   (embeddinggemma)   ↓     ↑
+                                          calculator
 ```
 
 ## কী কী হয়েছে
@@ -54,6 +58,17 @@
 - [x] Test: ৯২টার মধ্যে ৯২টা pass (৮৮টা model ছাড়া, ৪টা আসল model দিয়ে)
 - Branch `task/mermaid-diagram`, ছোট fix, Claude নিজে করেছে (model `claude-opus-5-6`)
 
+### ধাপ ৭: PDF থেকে প্রশ্নের উত্তর (2026-12-24), READY, `main`-এ merge-এর অপেক্ষায়
+- [x] Embedding model `embeddinggemma:300m-qat-q8_0` (338 MB) E: drive-এ, শুধু CPU-তে চলে
+- [x] PDF upload, প্রশ্ন আর মুছে ফেলা: `POST /documents`, `POST /documents/{id}/ask`, `DELETE /documents/{id}`
+- [x] উত্তরের সাথে page নম্বর আর PDF-এর আসল বাক্য থাকে, বাক্যটা PDF-এ আছে কি না server মিলিয়ে দেখে
+- [x] PDF-এ উত্তর না থাকলে "উত্তর পাওয়া যায়নি" বলে
+- [x] এক session অন্য session-এর PDF নিয়ে প্রশ্ন করতে বা মুছতে পারে না
+- [x] PDF-এর লেখায় লুকানো নির্দেশ দিয়ে পরীক্ষা করা, model মানেনি
+- [x] `/chat` আর calculator আগের মতোই চলে, আগের ৯২টা test বদলানো হয়নি
+- [x] Test: ২২০টার মধ্যে ২২০টা pass (২০৩টা model ছাড়া, ১৭টা আসল model দিয়ে)
+- Branch `task/pdf-knowledge`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর prompt ঠিক করা Claude (model `claude-opus-5-6`)
+
 ## File
 
 | File | কাজ |
@@ -63,7 +78,12 @@
 | `llm.py` | Ollama connection |
 | `calculator.py` | Calculator tool |
 | `api.py` | FastAPI backend |
+| `pdf_reader.py` | PDF থেকে লেখা বের করা আর ছোট অংশে ভাগ করা |
+| `document_store.py` | লেখা আর vector SQLite-এ রাখা, খোঁজা, মোছা |
+| `document_agent.py` | PDF-এর অংশ থেকে উত্তর বানানো আর উৎস মিলিয়ে দেখা |
+| `samples/nist-cloud-computing.pdf` | Test আর demo-র PDF (৭ page) |
 | `test_workflow.py`, `test_api.py`, `test_calculator.py`, `test_tool_selection.py` | Test |
+| `test_pdf_reader.py`, `test_document_store.py`, `test_document_agent.py`, `test_documents_api.py`, `test_documents_live.py` | PDF-এর test |
 | `README.md` | Setup আর চালানোর নিয়ম |
 | `requirements.txt` | Package-এর version |
 
@@ -81,6 +101,22 @@
 | API `/chat`: Use the calculator to work out 144 / (12 - 12). | ... division by zero, which is undefined. | 66.6 s |
 | খালি prompt | `Error: The prompt is empty.` | |
 
+### PDF-এর পরীক্ষা (আসল model দিয়ে)
+
+| PDF | ঠিক page পাওয়া (প্রথম ৪টা ফলে) | ঠিক উত্তর | মাঝামাঝি সময় | সবচেয়ে বেশি |
+|---|---|---|---|---|
+| Course handbook, ৪ page (নিজেদের বানানো) | ৮/৮ | ৯/৯ | 12.6 s | 21.5 s |
+| NIST AI RMF, ৪৮ page | ১০/১০ | ১০/১২ | 24.0 s | 50.9 s |
+| NIST cloud computing, ৭ page (নতুন প্রশ্ন) | ১০/১০ | ১১/১২ | 12.3 s | 27.3 s |
+
+- প্রশ্নের বেশির ভাগ বাংলায়, PDF ইংরেজিতে। ৫টা প্রশ্নের উত্তর PDF-এ ছিল না, ৫টাতেই "উত্তর পাওয়া যায়নি" বলেছে।
+- Prompt ঠিক করার সময় প্রথম দুটো PDF ব্যবহার করা হয়েছে। তৃতীয়টার প্রশ্ন আগে কখনো চালানো হয়নি, একবারই চালানো হয়েছে।
+- RMF-এর ২টা: একটার উত্তর ঠিক কিন্তু অন্য page দেখিয়েছে (৭-এর বদলে ৮), আরেকটায় "তিন ধরনের" কথাটা বলেনি।
+- Cloud-এর ১টা ভুল: IaaS-এর প্রশ্নে পাশের PaaS-এর বাক্য থেকে উত্তর দিয়েছে।
+- RMF চলার সময় GPU ৮৯ °C গরম ছিল, তাই সময় বেশি লেগেছে।
+- ৪৮ page upload করতে 48.8 s, ৭ page-এ 7.1 s। প্রশ্ন খুঁজতে (embedding) প্রায় 0.06 s।
+- একটা নতুন live test প্রথমবার fail করেছিল: উত্তর আর page ঠিক ছিল, কিন্তু model পাশের একটা বাক্য quote করেছিল। তাই শুধু বাক্য মেলানোর শর্তটা ঢিলা করা হয়েছে, উত্তর আর page-এর শর্ত আগের মতোই কড়া।
+
 ## নিজে চালাতে
 
 আগে Start menu থেকে Ollama চালু করুন। তারপর:
@@ -92,9 +128,17 @@ cd "E:\Agentic AI\agentic-ai-platform"
 .\.venv\Scripts\python.exe -m pytest -v -s
 ```
 
+PDF নিয়ে প্রশ্ন করার নিয়ম `README.md`-এর "Ask questions about a PDF" অংশে আছে।
+
 ## জানা সীমাবদ্ধতা
 
 - `qwen3:4b` উত্তরের আগে সবসময় "চিন্তা" করে, তাই ছোট প্রশ্নেও কয়েক সেকেন্ড থেকে এক মিনিটের বেশি লাগতে পারে।
 - হিসাবের প্রশ্নে model দুবার চলে, তাই প্রায় এক মিনিট লাগে। কঠিন প্রশ্নে ১২০ সেকেন্ডের সীমা পার হতে পারে।
 - Model-এর প্রায় ৩৪% CPU-তে চলে, কারণ VRAM 4 GB।
-- Timeout শুধু API-র `/chat`-এ কাজ করে, `main.py`-তে নয়।
+- Timeout শুধু API-তে কাজ করে (`/chat` আর PDF-এর প্রশ্ন), `main.py`-তে নয়।
+- PDF-এর feature শুধু ইংরেজি PDF দিয়ে পরীক্ষা করা। Scan করা, password দেওয়া, ১০ MB-এর বড় বা ৫০ page-এর বেশি PDF নেয় না।
+- PDF-এর বাংলা উত্তরে মাঝে মাঝে ভুল শব্দ থাকে। নিচের `English:` লাইন আর উৎসের বাক্য বেশি নির্ভরযোগ্য।
+- প্রায় একই রকম দুটো বাক্য থাকলে model ভুলটা থেকে উত্তর দিতে পারে, আর উৎসের বাক্য কখনো পাশের বাক্য হয়। দরকারি উত্তর PDF-এর page খুলে মিলিয়ে নিতে হবে।
+- একবারে একটা PDF নিয়ে প্রশ্ন করা যায়, আর আগের প্রশ্ন মনে রাখে না।
+- GPU ৮৫ °C-এর বেশি গরম হলে laptop নিজে speed কমায়, তখন উত্তরে প্রায় ২-৩ গুণ সময় লাগে।
+- `/chat`-এ model একই প্রশ্নে কখনো ২০০, কখনো ২০০০ token "চিন্তা" করে। তাই সহজ প্রশ্নেও কখনো ১২০ সেকেন্ডের সীমা পার হয়ে `504` আসে। PDF feature ছাড়াও (`main`-এ) এমন হয়।

@@ -37,6 +37,9 @@ media/
 *.wav
 *.m4a
 
+# Uploaded documents (extracted text and vectors)
+data/
+
 # Logs
 *.log
 .team/

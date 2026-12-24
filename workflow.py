@@ -1,5 +1,6 @@
 """LangGraph workflow: user input, model answer, and an optional calculator tool."""
 
+from collections.abc import Awaitable, Callable
 from typing import Annotated, TypedDict
 
 from langchain_core.messages import (
@@ -15,6 +16,8 @@ from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 
 from calculator import calculator
+from document_agent import get_document_agent
+from document_store import Excerpt
 from llm import get_llm
 
 MAX_TOOL_ROUNDS = 5
@@ -30,6 +33,14 @@ class WorkflowState(TypedDict, total=False):
     user_input: str
     response: str
     messages: Annotated[list[AnyMessage], add_messages]
+    # Only for questions about a document.
+    session_id: str
+    document_id: str
+    excerpts: list[Excerpt]
+    source: Excerpt | None
+
+
+Retriever = Callable[[str, str, str], Awaitable[list[Excerpt]]]
 
 
 def user_input_node(state: WorkflowState) -> WorkflowState:
@@ -53,7 +64,9 @@ def get_agent() -> Runnable:
     return RunnableLambda(add_system_message) | get_llm().bind_tools([calculator])
 
 
-def _model_input(state: WorkflowState) -> str | list[AnyMessage]:
+def _model_input(state: WorkflowState) -> str | WorkflowState | list[AnyMessage]:
+    if "excerpts" in state:
+        return state  # the document agent builds its own prompt
     messages = state.get("messages")
     return messages if messages else state["user_input"]
 
@@ -112,7 +125,10 @@ def _model_result(state: WorkflowState, reply: AIMessage) -> WorkflowState:
                 ]
             }
         return {"messages": [reply]}
-    return {"response": _final_response(state, reply, rounds_done)}
+    result: WorkflowState = {"response": _final_response(state, reply, rounds_done)}
+    if "excerpts" in state:
+        result["source"] = reply.additional_kwargs.get("source")
+    return result
 
 
 def _route_after_ai_response(state: WorkflowState) -> str:
@@ -124,13 +140,14 @@ def _route_after_ai_response(state: WorkflowState) -> str:
     return END
 
 
-def build_workflow(llm: Runnable | None = None):
+def build_workflow(llm: Runnable | None = None, retriever: Retriever | None = None):
     """Build the workflow.
 
     An injected model is used as given, so it must already have the tools bound
-    if it should use them.
+    if it should use them. With a retriever, a retrieve step looks up excerpts of
+    one document and the document agent answers from them.
     """
-    model = llm or get_agent()
+    model = llm or (get_document_agent() if retriever else get_agent())
 
     def ai_response_node(state: WorkflowState) -> WorkflowState:
         """Send the conversation to the model and store its reply."""
@@ -147,7 +164,21 @@ def build_workflow(llm: Runnable | None = None):
     )
     graph.add_node("calculator", ToolNode([calculator], name="calculator"))
     graph.add_edge(START, "user_input")
-    graph.add_edge("user_input", "ai_response")
+    if retriever is not None:
+
+        async def retrieve_node(state: WorkflowState) -> WorkflowState:
+            """Find the excerpts of the document that best fit the question."""
+            return {
+                "excerpts": await retriever(
+                    state["session_id"], state["document_id"], state["user_input"]
+                )
+            }
+
+        graph.add_node("retrieve", retrieve_node)
+        graph.add_edge("user_input", "retrieve")
+        graph.add_edge("retrieve", "ai_response")
+    else:
+        graph.add_edge("user_input", "ai_response")
     # The listed targets let draw_mermaid() show both paths.
     graph.add_conditional_edges(
         "ai_response", _route_after_ai_response, ["calculator", END]

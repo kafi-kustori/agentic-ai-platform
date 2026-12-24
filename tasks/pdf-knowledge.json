@@ -1,0 +1,32 @@
+{
+  "task": "pdf-knowledge",
+  "branch": "task/pdf-knowledge",
+  "worker": "Token Harbor coder (run_harbor_coder)",
+  "model": "coder (deepseek-v4.1-flash)",
+  "goal": "Upload a PDF, ask questions about it in Bangla or English, and get a short answer with the page and the exact sentence it came from. Everything runs locally.",
+  "findings": [
+    "Real CPU embeddings (embeddinggemma:300m-qat-q8_0, num_gpu=0): 10 of 10 Bangla questions had the right page in the top 4 on both sample PDFs (48 and 15 pages).",
+    "48 pages (170 chunks) are indexed in 46 s; a question is embedded in about 60 ms; the embedding model uses about 0.4 GB of RAM and no VRAM.",
+    "Similarity scores cannot tell 'not in the document' from 'in the document' (0.20 to 0.61 for answerable questions, 0.19 to 0.22 for others), so the model decides, and the server checks its quote.",
+    "PDF text splits words at line ends ('recommenda- tions'), so quotes are compared without spaces and punctuation.",
+    "A hostile 15 KB PDF keeps pypdf busy for 27 s, so extraction runs in its own process with a 30 s limit.",
+    "The Ollama client raises the built-in ConnectionError for embeddings, not httpx.ConnectError."
+  ],
+  "parts": {
+    "A": ["pdf_reader.py", "document_store.py", "test_pdf_reader.py", "test_document_store.py", "requirements.txt", ".gitignore"],
+    "B": ["document_agent.py", "workflow.py", "api.py", "test_document_agent.py", "test_documents_api.py", "test_documents_live.py"],
+    "reviewer": ["prompt and reply format in document_agent.py", "samples/nist-cloud-computing.pdf", "README.md", "PROGRESS.md"]
+  },
+  "acceptance": [
+    "Limits: 10 MB, 50 pages, 400 chunks, 30 s for reading; password-protected, scanned, damaged and non-PDF files give a clear error",
+    "The PDF itself is never written to disk and its file name is never used",
+    "Chunks never mix two pages, so every source has a correct page number, and no text is lost",
+    "A document can only be searched, asked about or deleted with the session that uploaded it; any other session gets 404",
+    "The document graph is the existing workflow plus a retrieve step, and it can still use the calculator",
+    "A Bangla question gets a Bangla sentence and the same answer in English; an unusable Bangla sentence is left out",
+    "Text from the PDF is marked as untrusted data; a quote is only returned as a source if it really occurs in the retrieved text",
+    "A question the document does not answer returns found = false and no source",
+    "/chat, its graph, the calculator, llm.py and main.py behave exactly as before; Qwen3's GPU settings are unchanged",
+    "All 92 existing tests pass unchanged; new tests cover validation, retrieval, isolation, prompt injection and API errors, and include a real PDF with the real models"
+  ]
+}
