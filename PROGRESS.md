@@ -58,7 +58,7 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 - [x] Test: ৯২টার মধ্যে ৯২টা pass (৮৮টা model ছাড়া, ৪টা আসল model দিয়ে)
 - Branch `task/mermaid-diagram`, ছোট fix, Claude নিজে করেছে (model `claude-opus-5-6`)
 
-### ধাপ ৭: PDF থেকে প্রশ্নের উত্তর (2026-12-24), READY, `main`-এ merge-এর অপেক্ষায়
+### ধাপ ৭: PDF Reader + Knowledge Retrieval, PDF থেকে প্রশ্নের উত্তর (2026-12-24), সম্পন্ন, `main`-এ merge করা
 - [x] Embedding model `embeddinggemma:300m-qat-q8_0` (338 MB) E: drive-এ, শুধু CPU-তে চলে
 - [x] PDF upload, প্রশ্ন আর মুছে ফেলা: `POST /documents`, `POST /documents/{id}/ask`, `DELETE /documents/{id}`
 - [x] উত্তরের সাথে page নম্বর আর PDF-এর আসল বাক্য থাকে, বাক্যটা PDF-এ আছে কি না server মিলিয়ে দেখে
