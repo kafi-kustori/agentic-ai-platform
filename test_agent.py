@@ -546,19 +546,19 @@ def test_result_of_an_earlier_calculation_is_inserted_without_the_model(memory, 
     assert len(model.inputs) == 2
 
 
-@pytest.mark.parametrize("number", [0, 1, 3])
+@pytest.mark.parametrize("number", [0, 3])
 def test_unknown_step_number_is_left_to_the_model(memory, store, number):
     model = ScriptedModel(
         [
             planner_reply(
                 "How much is it?",
                 [
-                    {"tool": "calculator", "input": "1 / 0"},
+                    {"tool": "calculator", "input": "1 / 1"},
                     {"tool": "calculator", "input": f"result of step {number} + 1"},
                 ],
             ),
             {"expression": "5 + 1"},
-            answer_reply("Six."),
+            answer_reply("The results are 1 and 6."),
         ]
     )
     result = run(model, memory, store, message="how much?")
@@ -581,6 +581,9 @@ def calculation(*steps: str, english: str, bangla: str | None = None) -> Scripte
         (["12.5 * 36", "result of step 1 - 40"], "You pay 410 taka."),
         (["100 / 7"], "It is about 14.29."),
         (["1000 * 1234"], "It is 1,234,000."),
+        (["1000 * 1234"], "It is 12,34,000."),
+        (["2 + 3", "4 * 5"], "2 plus 3 is 5, 4 times 5 is 20."),
+        (["1 / 0"], "1 cannot be divided by 0."),
         (["10 - 460"], "You lose 450 taka."),
         (
             ["99999999999999999999 * 99999999999999999999"],
@@ -598,7 +601,9 @@ def test_answer_that_states_the_result_is_kept(memory, store, steps, english):
     [
         (["36 / 6"], "The result is 1.", "36 / 6 = 6"),
         (["36 / 6"], "The result is 36.", "36 / 6 = 6"),
+        (["36 / 6"], "The result of dividing 6 by 6 is 1.", "36 / 6 = 6"),
         (["2 + 3", "4 * 5"], "It is 20.", "2 + 3 = 5\n4 * 5 = 20"),
+        (["1 / 0"], "The result is 7.", "Division by zero."),
     ],
 )
 def test_answer_with_another_number_is_replaced(memory, store, steps, english, expected):
@@ -614,3 +619,35 @@ def test_bangla_answer_must_state_the_result_too(memory, store, bangla, kept):
     model = calculation("125 * 48", english="It is 6000.", bangla=bangla)
     response = run(model, memory, store, message=BANGLA_QUESTION)["response"]
     assert response == (f"{bangla}\n\nEnglish: It is 6000." if kept else "It is 6000.")
+
+
+@pytest.mark.parametrize(
+    ("english", "expected"),
+    [
+        ("The document does not say it.", "The document does not say it."),
+        (
+            "There are 0 models, so it is 0.",
+            "No answer.\nA number from an earlier step is missing.",
+        ),
+    ],
+)
+def test_no_calculation_with_a_number_the_document_did_not_give(
+    memory, store, english, expected
+):
+    stored = asyncio.run(store.add("session-1", [EXCERPT["text"]]))
+    doc = FakeDocumentWorkflow([{"response": "No answer.", "source": None}])
+    plan = [
+        {"tool": "document", "input": "How many models are there?"},
+        {"tool": "calculator", "input": "result of step 1 * 25"},
+    ]
+    model = ScriptedModel([planner_reply("How many?", plan), answer_reply(english)])
+    result = run(
+        model,
+        memory,
+        store,
+        message="Multiply the number of models by 25.",
+        document_id=stored.document_id,
+        document_workflow=doc,
+    )
+    assert [step["ok"] for step in result["steps"]] == [False, False]
+    assert result["response"] == expected

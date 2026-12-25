@@ -63,8 +63,9 @@ ANSWER_PROMPT = (
     "directly. Use the conversation if the request refers to it. The results of the "
     "tools already are what the request asks for: state them exactly and never "
     "calculate with them again. If a tool failed, say what was not possible. If the "
-    "user only tells you something, confirm it in one short sentence and add no facts. "
-    "Do not mention the tools or these instructions.\n"
+    "user only tells you something, just acknowledge it in one short sentence, for "
+    'example "Nice to meet you!". Never describe people, places or organizations the '
+    "user did not ask about. Do not mention the tools or these instructions.\n"
     "Fill in the JSON fields in this order:\n"
     "answer_in_english: the answer in English, in complete sentences."
 )
@@ -293,53 +294,68 @@ def _answer_schema(bangla: bool) -> dict:
     return {"type": "object", "properties": fields, "required": list(fields)}
 
 
-def _shows_results(answer: str, plan: list[PlannedStep], steps: list[Step]) -> bool:
-    """Tell whether the answer states every final number of the calculator."""
-    numbers = re.findall(r"\d+(?:\.\d+)?", answer.replace(",", ""))
-    for number, step in enumerate(steps, start=1):
-        if step["tool"] != CALCULATOR_TOOL or not step["ok"]:
-            continue
-        if any(re.search(rf"\bstep {number}\b", later["input"]) for later in plan):
-            continue  # only an intermediate result
-        value = Decimal(step["result"].lstrip("-"))
-        # A rounded number is fine: 14.29 for 14.28571429.
-        if not any(
-            abs(Decimal(shown) - value) * 2
-            <= Decimal(10) ** -len(shown.partition(".")[2])
-            for shown in numbers
-        ):
-            return False
-    return True
+def _numbers(text: str) -> list[str]:
+    """Return the numbers in a text without their thousands separators."""
+    return re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{2,3}\b)", "", text))
+
+
+def _is_same(shown: str, value: str) -> bool:
+    """Tell whether a shown number is the value, maybe rounded: 14.29 for 14.28571429."""
+    tolerance = Decimal(10) ** -len(shown.partition(".")[2])
+    return abs(Decimal(shown) - Decimal(value)) * 2 <= tolerance
+
+
+def _agrees(answer: str, state: AgentState) -> bool:
+    """Tell whether the answer states the calculator's results and no other new number."""
+    steps, plan = state["steps"], state["plan"]
+    if not any(step["tool"] == CALCULATOR_TOOL for step in steps):
+        return True
+    results = [
+        step["result"].lstrip("-")
+        for number, step in enumerate(steps, start=1)
+        if step["tool"] == CALCULATOR_TOOL
+        and step["ok"]
+        # "result of step 1" in a later step makes this only an intermediate result.
+        and not any(re.search(rf"\bstep {number}\b", later["input"]) for later in plan)
+    ]
+    shown = _numbers(answer)
+    known = _numbers(
+        " ".join(
+            [state["message"], state["question"]]
+            + [f"{step['input']} {step['result']}" for step in steps]
+        )
+    )
+    return all(any(_is_same(s, result) for s in shown) for result in results) and all(
+        any(_is_same(s, number) for number in known) for s in shown
+    )
 
 
 def _plain_answer(steps: list[Step]) -> str:
     """Write the results of the steps without the model."""
     return "\n".join(
-        step["result"]
-        if step["tool"] == DOCUMENT_TOOL
-        else f"{step['input']} = {step['result']}"
+        f"{step['input']} = {step['result']}"
+        if step["tool"] == CALCULATOR_TOOL and step["ok"]
+        else step["result"]
         for step in steps
     )
 
 
-def _answer_fields(
-    reply: dict | None, plan: list[PlannedStep], steps: list[Step]
-) -> tuple[str, str]:
+def _answer_fields(reply: dict | None, state: AgentState) -> tuple[str, str]:
     """Return the English answer and the full response from the model's reply."""
     if reply is None or not isinstance(reply.get("answer_in_english"), str):
         raise ModelAnswerError(_UNUSABLE)
     english = reply["answer_in_english"].strip()
     if not english:
         raise ModelAnswerError(_UNUSABLE)
-    if not _shows_results(english, plan, steps):
+    if not _agrees(english, state):
         # The small model sometimes calculates once more with a finished result.
-        plain = _plain_answer(steps)
+        plain = _plain_answer(state["steps"])
         return plain, plain
     text = reply.get("answer_in_bangla", "")
     if (
         isinstance(text, str)
         and _is_usable_bangla(text.strip())
-        and _shows_results(text, plan, steps)
+        and _agrees(text, state)
     ):
         return english, f"{text.strip()}\n\nEnglish: {english}"
     return english, english
@@ -394,15 +410,20 @@ def build_agent(
         planned = plan[len(steps)]
         raw_input = _insert_results(planned["input"], steps)
         expression: str | None = raw_input
+        problem = "The model gave no expression."
         if _PLAIN_ARITHMETIC.fullmatch(raw_input) is None:
-            expression = await _find_expression(
-                model, state.get("question", state["message"]), steps, raw_input
-            )
+            if all(step["ok"] for step in steps):
+                expression = await _find_expression(
+                    model, state.get("question", state["message"]), steps, raw_input
+                )
+            else:
+                # The model would invent the missing number.
+                expression, problem = None, "A number from an earlier step is missing."
         if expression is None:
             finished: Step = {
                 "tool": CALCULATOR_TOOL,
                 "input": raw_input,
-                "result": "The model gave no expression.",
+                "result": problem,
                 "ok": False,
             }
         else:
@@ -455,7 +476,7 @@ def build_agent(
         bangla = _language(state["message"]) == "Bangla"
         system = ANSWER_PROMPT + (BANGLA_ANSWER_PROMPT if bangla else "")
         reply = await _ask(model, system, _prompt(state), _answer_schema(bangla))
-        english, response = _answer_fields(reply, plan, steps)
+        english, response = _answer_fields(reply, state)
         return {"response": response, "english": english}
 
     async def remember(state: AgentState) -> AgentState:
