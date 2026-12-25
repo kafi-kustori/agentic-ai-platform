@@ -13,7 +13,7 @@ def test_root_serves_the_page():
     assert response.status_code == 200
     assert response.headers["content-type"] == "text/html; charset=utf-8"
     assert response.headers["cache-control"] == "no-cache"
-    assert response.text == PAGE
+    assert response.content == PAGE_PATH.read_bytes()
 
 
 def test_page_loads_nothing_from_other_servers():
