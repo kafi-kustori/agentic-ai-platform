@@ -1,6 +1,6 @@
 # Progress: Intelligent Agentic AI Platform
 
-শেষ update: 2026-12-25
+শেষ update: 2026-12-26
 
 ## এখন যা চলে
 
@@ -97,11 +97,17 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 - Branch `task/frontend`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর live test Claude (model `claude-opus-5-6`)
 
 ### ধাপ ১১: Submission-এর কাগজপত্র (2026-12-25), সম্পন্ন, `main`-এ merge করা
-- [x] Final report, presentation (১২ slide, বাংলা speaker note), demo script, architecture আর workflow diagram: `docs/` folder-এ
+- [x] Final report, presentation (১২ slide, বাংলা speaker note), demo script, architecture আর workflow diagram (report আর presentation-এ ব্যক্তিগত তথ্য আছে, তাই GitHub-এ রাখা হয়নি)
 - [x] README আর এই file update
 - [x] পুরো test suite শেষ code-এর উপর: ৩৩৫টার মধ্যে ৩৩৫টা pass (৩১৩টা model ছাড়া, ২২টা আসল model দিয়ে)
 - [x] ইচ্ছা করে ২১টা ভুল বসিয়ে দেখা (agent, memory, API): test ২০টা ধরেছিল, বাকিটার test ঠিক করার পর সেটাও ধরে
 - Branch `task/submission-docs`, Claude নিজে করেছে (model `claude-opus-5-6`)
+
+### ধাপ ১২: GitHub README আর course template-এ report (2026-12-26)
+- [x] নতুন README: screenshot, diagram, quick start, ফল; API-এর বিস্তারিত `docs/usage.md`-এ
+- [x] Report CSE 3200 template-এ নতুন করে লেখা, ১০টা chapter
+- [x] একই ১০টা হিসাব: শুধু model ৩টা ঠিক, agent ১০টা ঠিক
+- Claude নিজে করেছে (model `claude-opus-5-6`)
 
 ## Merge-এর পরের পরীক্ষা (2026-12-25)
 
@@ -130,7 +136,7 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 | `test_workflow.py`, `test_api.py`, `test_calculator.py`, `test_tool_selection.py`, `test_direct_answer.py` | Test |
 | `test_pdf_reader.py`, `test_document_store.py`, `test_document_agent.py`, `test_documents_api.py`, `test_documents_live.py` | PDF-এর test |
 | `test_agent.py`, `test_agent_api.py`, `test_memory.py`, `test_agent_live.py`, `test_frontend.py` | Agent আর web page-এর test |
-| `docs/` | Final report, presentation, demo script, diagram |
+| `docs/` | Usage guide, demo script, diagram আর screenshot |
 | `README.md` | Setup আর চালানোর নিয়ম |
 | `requirements.txt` | Package-এর version |
 

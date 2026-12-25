@@ -47,7 +47,7 @@ cd "E:\Agentic AI\agentic-ai-platform"
 | `Cannot reach Ollama` | Start menu থেকে Ollama চালু করুন, তারপর **Retry**। |
 | উত্তর আসতে দেরি | অপেক্ষা করুন, page-এ সেকেন্ড গোনে। ১২০ সেকেন্ডে না এলে error আসবে, তখন **Retry**। |
 | ভুল বা অদ্ভুত উত্তর | লুকাবেন না: "ছোট model, তাই এমন হয়; report-এ লেখা আছে।" তারপর পরের ধাপে যান। |
-| একেবারেই না চললে | `docs\final-report.pdf`-এর ছবি (Figure 3-5) দেখিয়ে বুঝিয়ে দিন। |
+| একেবারেই না চললে | Report-এর screenshot (Section 7.5) বা `docs\images`-এর ছবি দেখিয়ে বুঝিয়ে দিন। |
 
 ## সম্ভাব্য প্রশ্ন আর ছোট উত্তর
 
