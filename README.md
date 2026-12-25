@@ -2,9 +2,16 @@
 
 University project: **Intelligent Agentic AI Platform for Autonomous Task Execution and Decision Support**.
 
-The project runs fully locally with Ollama and the `qwen3:4b` model. A prompt goes through a LangGraph workflow (input cleanup node, then model answer node, with an optional calculator step when the model decides it is needed). It can be used from the command line or through a FastAPI backend.
+An AI agent that plans a request, chooses its tools, remembers the conversation and shows its sources. It runs fully locally with Ollama and the `qwen3:4b` model.
 
-The backend can also answer questions about an uploaded PDF, in Bangla or English, and shows the page and the sentence each answer is based on.
+- **Plans**: breaks a request into up to three steps with LangGraph.
+- **Uses tools**: an exact calculator, and a search in an uploaded PDF that shows the page and the sentence behind each answer.
+- **Remembers**: understands follow-up questions; every session has its own memory.
+- **Bangla and English**, on a local web page, through a REST API or from the command line.
+
+![Architecture](docs/images/architecture.png)
+
+The final report, the presentation and the demo script are in [`docs/`](docs).
 
 ## Prerequisites
 
@@ -22,9 +29,33 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Start Ollama from the Start menu (or keep it running) before using the CLI or `/chat`.
+Start Ollama from the Start menu (or keep it running) before using the web page, the API or the CLI.
+
+## Start the web page
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000, then ask a question or upload a PDF first. The page shows the plan, every calculation, the source of each document answer and how long it took. **New chat** starts a new session and deletes the old conversation and its document.
+
+The first answer takes longer, because Ollama loads the model. After that, most answers take 4 to 20 seconds on a 4 GB GPU. Keep a laptop plugged in: on battery it slows the GPU down.
+
+## How the agent works
+
+![Agent workflow](docs/images/workflow.png)
+
+1. **recall** loads the last ten turns of the session.
+2. **planner** writes the request as a complete English sentence and plans up to three steps. With a PDF, it also sees the passage closest to the request, so it can tell whether the document matters.
+3. **calculator** and **document** run the planned steps in order. A step can use the result of an earlier one.
+4. **answer** writes the reply. An answer to a calculation is only accepted if it states the calculator's result and no other new number.
+5. **remember** saves the turn for this session.
+
+If the PDF does not contain a number that a calculation needs, the agent says so instead of calculating with an invented one.
 
 ## Run the CLI
+
+The command line uses the simple chat workflow: one question, with the calculator, without planning or memory.
 
 ```powershell
 .\.venv\Scripts\python.exe main.py "What is 2 + 3?"
@@ -38,7 +69,7 @@ Without a prompt, the program asks for one:
 
 ## Calculator tool
 
-The model itself decides when a request needs the calculator. It supports decimal numbers, `+`, `-`, `*`, `/`, parentheses and unary `+`/`-`. The expression is parsed by the project's own parser without `eval`.
+In the CLI and in `/chat`, the model itself decides when a request needs the calculator. It supports decimal numbers, `+`, `-`, `*`, `/`, parentheses and unary `+`/`-`. The expression is parsed by the project's own parser without `eval`.
 
 When a calculation succeeds, the response includes a `Calculator: <expression> = <result>` line built from the real tool output. Results are exact; only decimals that never end are rounded (`1 / 3` gives `0.33333333333`). A calculation needs two model calls, so it takes longer (about a minute on a 4 GB GPU).
 
@@ -73,11 +104,20 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/chat -ContentType "app
 
 The returned object has a `response` field with the model's answer. An answer can take from a few seconds to over a minute.
 
-For Bangla prompts, use the interactive docs page: Windows PowerShell 5.1 can garble non-English text in requests.
+For Bangla prompts, use the web page or the interactive docs page: Windows PowerShell 5.1 can garble non-English text in requests.
+
+Ask the agent, then ask a follow-up in the same session:
+
+```powershell
+$body = @{ message = "What is 15% of 240?" } | ConvertTo-Json
+$first = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/agent -ContentType "application/json" -Body $body
+$body = @{ message = "Now divide that by 6." } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/agent -Headers @{ "X-Session-ID" = $first.session_id } -ContentType "application/json" -Body $body | ConvertTo-Json -Depth 4
+```
 
 ### Model timeout
 
-`/chat` has a total response timeout, `MODEL_TIMEOUT_SECONDS`, with a default of 120 seconds. It limits the total time to produce an answer, including the model's thinking time. If the model does not answer in time, `/chat` returns `504`.
+`/agent`, `/chat` and document questions have a total response timeout, `MODEL_TIMEOUT_SECONDS`, with a default of 120 seconds. It limits the total time to produce an answer, including the model's thinking time. If the model does not answer in time, the API returns `504`.
 
 Set it only for the current PowerShell window before starting uvicorn:
 
@@ -98,7 +138,7 @@ The model is never stopped while Ollama is loading it, and an answer that has st
 
 Upload a PDF, then ask about it. If the document does not contain the answer, the API says so instead of guessing.
 
-The easiest way is the interactive docs page (http://127.0.0.1:8000/docs): open `POST /documents`, choose a file, and copy `session_id` and `document_id` from the response into `POST /documents/{document_id}/ask`. The page itself loads from the internet; everything else is local.
+The easiest way is the web page. Without it, use the interactive docs page (http://127.0.0.1:8000/docs): open `POST /documents`, choose a file, and copy `session_id` and `document_id` from the response into `POST /documents/{document_id}/ask`. The docs page itself loads from the internet; everything else is local.
 
 From PowerShell, with the sample PDF in this repository:
 
@@ -122,9 +162,11 @@ Text inside a PDF is treated as data. Instructions hidden in a document are not 
 
 ### Sessions and stored data
 
-The first upload returns a `session_id`. Send it as the `X-Session-ID` header: only that session can ask about or delete its documents, so treat it like a password. Send the same header with another upload to add a second PDF to the session.
+The first upload or the first `/agent` request returns a `session_id`. Send it as the `X-Session-ID` header: only that session can use its documents and its conversation, so treat it like a password. Send the same header with another upload to add a second PDF to the session.
 
 The extracted text and the vectors are stored in `data/documents.db`, which is not in Git. The PDF file and its name are not saved. `DELETE /documents/{document_id}` removes the stored text.
+
+Conversations are stored in `data/conversations.db`. `DELETE /conversation` removes the turns of the session.
 
 ### Limits
 
@@ -132,19 +174,25 @@ The extracted text and the vectors are stored in `data/documents.db`, which is n
 - Scanned (image-only), password-protected and damaged PDFs are refused.
 - Tested with English PDFs. Bangla questions find the right passages, but `qwen3:4b` sometimes picks a wrong Bangla word. The English line and the quoted source sentence are more reliable. A Bangla sentence with repeated phrases or letters from another script is left out.
 - The model can mix up two nearly identical sentences, and the quoted sentence is sometimes a neighbouring one. For anything important, open the page it names.
-- One PDF per question, and earlier questions are not remembered.
+- One PDF per question. `/documents/{document_id}/ask` does not remember earlier questions; `/agent` does.
+- General questions without a tool are answered from the model's own knowledge. It is a small model and can be wrong.
+- There are no user accounts. Keep the server on `127.0.0.1`.
 
 ## Endpoints
 
 | Method | Path | Request body | Response |
 |---|---|---|---|
+| GET | `/` | none | The web page |
 | GET | `/health` | none | `{"status": "ok"}` |
+| POST | `/agent` | `{"message": "<text>", "document_id": "<id or null>"}` | `{"session_id", "response", "steps": [{"tool", "input", "result", "ok"}], "sources": [{"page", "text"}]}` |
+| GET | `/conversation` | none | `{"turns": [{"message", "response"}]}`, the last 50 |
+| DELETE | `/conversation` | none | `204` |
 | POST | `/chat` | `{"prompt": "<text>"}` | `{"response": "<text>"}` |
 | POST | `/documents` | form field `file` with a PDF | `201`, `{"session_id", "document_id", "pages", "chunks"}` |
 | POST | `/documents/{document_id}/ask` | `{"question": "<text>"}` | `{"response": "<text>", "found": true, "sources": [{"page": 7, "text": "<sentence>"}]}` |
 | DELETE | `/documents/{document_id}` | none | `204` |
 
-The last two need the `X-Session-ID` header.
+`/conversation`, `/documents/{document_id}/ask` and `DELETE` need the `X-Session-ID` header. For `/agent` and uploads it is optional: without it, a new session starts.
 
 `/health` only reports that the API is running and does not call the model.
 
@@ -159,14 +207,14 @@ For `/chat`:
 | 503 | Ollama is not running or cannot be reached, or the connection was interrupted |
 | 504 | The model did not answer within `MODEL_TIMEOUT_SECONDS` (default 120 seconds), including its thinking time, or its direct answer was unusable |
 
-For `/documents`:
+For `/agent`, `/conversation` and `/documents`:
 
 | Status | Meaning |
 |---|---|
 | 404 | The document does not exist or belongs to another session |
 | 411, 413 | The upload has no `Content-Length`, or is larger than 10 MB |
 | 415 | The file is not a PDF |
-| 422 | The PDF cannot be used (the message says why), the session header is missing or malformed, or the question is empty or too long |
+| 422 | The PDF cannot be used (the message says why), the session header is missing or malformed, or the question is empty or too long (500 characters, 1000 for `/agent`) |
 | 502 | Ollama returned an error, for example a model is not installed, or the model gave an unusable answer |
 | 503 | Ollama is not running or cannot be reached, or the connection was interrupted |
 | 504 | No answer within `MODEL_TIMEOUT_SECONDS`, or an upload took longer than 300 seconds |

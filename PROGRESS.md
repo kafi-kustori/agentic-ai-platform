@@ -5,8 +5,11 @@
 ## এখন যা চলে
 
 ```
+Web page বা API /agent → recall → planner → calculator / document → answer → remember → উত্তর + হিসাব + উৎস
+                   (আগের ১০ turn)  (সর্বোচ্চ ৩ ধাপ, এক ধাপের result পরের ধাপে যায়)
+
 আপনার prompt → user_input → ai_response → উত্তর
-(CLI বা API)               (qwen3:4b)
+(CLI বা /chat)             (qwen3:4b)
                              ↓     ↑
                             calculator   (model নিজে দরকার মনে করলে)
 
@@ -77,6 +80,39 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 - [x] Test: ২৪৫টার মধ্যে ২৪৫টা pass (২২৭টা model ছাড়া, ১৮টা আসল model দিয়ে), আগের ২২০টা test বদলানো হয়নি
 - Branch `task/chat-timeout-investigation`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর ছোট ঠিক করা Claude (model `claude-opus-5-6`)
 
+### ধাপ ৯: Agent, নিজে plan করে আর আগের কথা মনে রাখে (2026-12-25), READY, `main`-এ merge হয়নি
+- [x] নতুন LangGraph agent: request-কে সর্বোচ্চ ৩ ধাপে ভাগ করে, নিজে calculator বা PDF বেছে নেয়, এক ধাপের result পরের ধাপে লাগায়
+- [x] Conversation memory: session-এর শেষ ১০ turn মনে রাখে, এক session অন্যটার কথা দেখে না (proposal-এ memory আছে, তাই বাদ দেওয়া হয়নি)
+- [x] `POST /agent`, `GET /conversation`, `DELETE /conversation`
+- [x] Program নিজে মিলিয়ে দেখে: হিসাবের উত্তরে calculator-এর result ছাড়া নতুন সংখ্যা থাকলে সেই উত্তর বাদ, আর PDF-এ সংখ্যা না পেলে বানানো সংখ্যা দিয়ে হিসাব করে না
+- [x] `/chat` আর `/documents` আগের মতোই, আগের ২৪৫টা test বদলানো হয়নি
+- [x] নতুন test ৭৭টা, ৭৭টাই pass
+- Branch `task/agent-planner-memory`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review, prompt আর ঠিক করা Claude (model `claude-opus-5-6`)
+
+### ধাপ ১০: Web page (2026-12-25), READY, `main`-এ merge হয়নি
+- [x] `http://127.0.0.1:8000`: chat, PDF upload, plan, calculator-এর হিসাব, উৎসের page আর বাক্য, সময়, error হলে Retry, New chat
+- [x] সাধারণ HTML, CSS আর JavaScript, একটা file, internet থেকে কিছু load করে না
+- [x] আসল browser-এ পুরোটা চালিয়ে দেখা (নিচের table), script error নেই
+- [x] নতুন test ১৩টা (৯টা page-এর, ৪টা আসল model দিয়ে agent-এর), ১৩টাই pass
+- Branch `task/frontend`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর live test Claude (model `claude-opus-5-6`)
+
+### ধাপ ১১: Submission-এর কাগজপত্র (2026-12-25), READY, `main`-এ merge হয়নি
+- [x] Final report, presentation (১২ slide, বাংলা speaker note), demo script, architecture আর workflow diagram: `docs/` folder-এ
+- [x] README আর এই file update
+- [x] পুরো test suite শেষ code-এর উপর: ৩৩৫টার মধ্যে ৩৩৫টা pass (৩১৩টা model ছাড়া, ২২টা আসল model দিয়ে)
+- [x] ইচ্ছা করে ২১টা ভুল বসিয়ে দেখা (agent, memory, API): test ২০টা ধরেছিল, বাকিটার test ঠিক করার পর সেটাও ধরে
+- Branch `task/submission-docs`, Claude নিজে করেছে (model `claude-opus-5-6`)
+
+## READY তালিকা (merge-এর অপেক্ষায়)
+
+তিনটা branch একটার উপর আরেকটা, তাই শেষেরটা merge করলে তিনটাই আসে।
+
+| Branch | কী | Worker, model |
+|---|---|---|
+| `task/agent-planner-memory` | Agent, planner, memory | Token Harbor coder, `deepseek-v4.1-flash` |
+| `task/frontend` | Web page, live test | Token Harbor coder, `deepseek-v4.1-flash` |
+| `task/submission-docs` | Report, slide, demo script, README | Claude, `claude-opus-5-6` |
+
 ## File
 
 | File | কাজ |
@@ -86,13 +122,18 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 | `llm.py` | Ollama connection |
 | `calculator.py` | Calculator tool |
 | `direct_answer.py` | Model বেশি সময় চিন্তা করলে সরাসরি উত্তর নেওয়া |
+| `agent.py` | Agent: recall, planner, tool, answer, remember |
+| `memory.py` | Session-এর কথোপকথন SQLite-এ রাখা |
 | `api.py` | FastAPI backend |
+| `static/index.html` | Web page |
 | `pdf_reader.py` | PDF থেকে লেখা বের করা আর ছোট অংশে ভাগ করা |
 | `document_store.py` | লেখা আর vector SQLite-এ রাখা, খোঁজা, মোছা |
 | `document_agent.py` | PDF-এর অংশ থেকে উত্তর বানানো আর উৎস মিলিয়ে দেখা |
 | `samples/nist-cloud-computing.pdf` | Test আর demo-র PDF (৭ page) |
 | `test_workflow.py`, `test_api.py`, `test_calculator.py`, `test_tool_selection.py`, `test_direct_answer.py` | Test |
 | `test_pdf_reader.py`, `test_document_store.py`, `test_document_agent.py`, `test_documents_api.py`, `test_documents_live.py` | PDF-এর test |
+| `test_agent.py`, `test_agent_api.py`, `test_memory.py`, `test_agent_live.py`, `test_frontend.py` | Agent আর web page-এর test |
+| `docs/` | Final report, presentation, demo script, diagram |
 | `README.md` | Setup আর চালানোর নিয়ম |
 | `requirements.txt` | Package-এর version |
 
@@ -109,6 +150,26 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 | API `/chat`: In which year did Bangladesh become independent? | Bangladesh became independent in 1971. (calculator লাগেনি) | 26.8 s |
 | API `/chat`: Use the calculator to work out 144 / (12 - 12). | ... division by zero, which is undefined. | 66.6 s |
 | খালি prompt | `Error: The prompt is empty.` | |
+
+### Web page-এ পুরো demo (আসল browser আর আসল model, 2026-12-25)
+
+| Request | Agent যা বেছেছে | উত্তর | সময় |
+|---|---|---|---|
+| My name is Kafi and I study at RUET. | কোনো tool নয় | Nice to meet you, Kafi! | 6.6 s |
+| What is the capital of Bangladesh? | কোনো tool নয় | The capital of Bangladesh is Dhaka. | 4.3 s |
+| What is 15% of 240? | calculator | 15% of 240 is 36. | 5.7 s |
+| Now divide that by 6. | calculator | Dividing 36 by 6 gives 6. | 4.9 s |
+| A shop sells pens for 12.5 taka each. I buy 36 and get 40 taka off. How much do I pay? | calculator (২ বার) | You pay 410 taka. | 10.1 s |
+| Who is a private cloud provisioned for? | document | A private cloud is provisioned for exclusive use by a single organization. (page 7) | 11.9 s |
+| And a community cloud? | document | A community cloud is provisioned for exclusive use by a specific community of consumers with shared concerns. (page 7) | 11.8 s |
+| ব্যবহারকারী নিজে নিজে, কোনো মানুষের সাহায্য ছাড়া কীভাবে সার্ভার নিতে পারে? | document | ব্যবহারকারী কোনো মানুষের সাহায্য ছাড়া সার্ভার নিতে পারে। English: A user can get server time automatically without human interaction. (page 6) | 22.2 s |
+| How many essential characteristics does the cloud model have? Multiply that number by 25. | document, তারপর calculator | The cloud model has five essential characteristics. Multiplying that number by 25 gives 125. (page 6) | 19.7 s |
+| What is my name? | কোনো tool নয় | Your name is Kafi. | 5.2 s |
+| What is my name? (New chat-এর পরে) | কোনো tool নয় | I don't know your name. | 4.9 s |
+
+- ১১টা request-এর সবগুলোতেই ঠিক tool আর ঠিক উত্তর। Page reload করলে কথোপকথন থাকে, New chat করলে নাম আর মনে থাকে না।
+- এর আগে API দিয়ে ২০টা request: ২০টাতেই ঠিক tool বেছেছে। একটায় ("What are the essential characteristics in this document?") উত্তর PDF-এ থাকলেও "উত্তর নেই" বলেছে।
+- Ollama বন্ধ থাকলে বা PDF নয় এমন file দিলে page-এ পরিষ্কার error দেখায়।
 
 ### `/chat`-এর সময়, ঠিক করার আগে ও পরে (আসল model, API দিয়ে)
 
@@ -147,23 +208,27 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 
 ```powershell
 cd "E:\Agentic AI\agentic-ai-platform"
-.\.venv\Scripts\python.exe main.py "আপনার প্রশ্ন"
 .\.venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe main.py "আপনার প্রশ্ন"
 .\.venv\Scripts\python.exe -m pytest -v -s
 ```
 
-PDF নিয়ে প্রশ্ন করার নিয়ম `README.md`-এর "Ask questions about a PDF" অংশে আছে।
+প্রথমটা চালিয়ে browser-এ http://127.0.0.1:8000 খুলুন। Demo-র ধাপগুলো `docs/demo-script.md`-এ। API দিয়ে PDF নিয়ে প্রশ্ন করার নিয়ম `README.md`-এর "Ask questions about a PDF" অংশে আছে।
 
 ## জানা সীমাবদ্ধতা
 
-- `qwen3:4b` উত্তরের আগে সবসময় "চিন্তা" করে, তাই ছোট প্রশ্নেও কয়েক সেকেন্ড থেকে এক মিনিটের বেশি লাগতে পারে।
-- হিসাবের প্রশ্নে model দুবার চলে, তাই প্রায় এক মিনিট লাগে, GPU খুব গরম থাকলে দেড় মিনিটের বেশি।
+- Tool ছাড়া সাধারণ প্রশ্নের উত্তর model নিজের জ্ঞান থেকে দেয়, আর সেটা ভুল হতে পারে (যেমন RUET কোথায়, ভুল বলেছে)।
+- Agent PDF-এর এক-দুই বাক্যের উত্তর ভালো দেয়, কিন্তু লম্বা তালিকা বা সারাংশ চাইলে "উত্তর নেই" বলতে পারে।
+- Laptop battery-তে চললে GPU-র speed অনেক কমে, তাই demo-র সময় charger লাগানো দরকার।
+- Page reload করলে পুরোনো উত্তর থাকে, কিন্তু তার plan আর উৎস আর দেখায় না।
+- `/chat` আর CLI-তে `qwen3:4b` উত্তরের আগে সবসময় "চিন্তা" করে, তাই ছোট প্রশ্নেও কয়েক সেকেন্ড থেকে এক মিনিটের বেশি লাগতে পারে।
+- `/chat`-এ হিসাবের প্রশ্নে model দুবার চলে, তাই প্রায় এক মিনিট লাগে, GPU খুব গরম থাকলে দেড় মিনিটের বেশি।
 - Model-এর প্রায় ৩৪% CPU-তে চলে, কারণ VRAM 4 GB।
-- Timeout শুধু API-তে কাজ করে (`/chat` আর PDF-এর প্রশ্ন), `main.py`-তে নয়।
+- Timeout শুধু API আর web page-এ কাজ করে, `main.py`-তে নয়।
 - PDF-এর feature শুধু ইংরেজি PDF দিয়ে পরীক্ষা করা। Scan করা, password দেওয়া, ১০ MB-এর বড় বা ৫০ page-এর বেশি PDF নেয় না।
 - PDF-এর বাংলা উত্তরে মাঝে মাঝে ভুল শব্দ থাকে। নিচের `English:` লাইন আর উৎসের বাক্য বেশি নির্ভরযোগ্য।
 - প্রায় একই রকম দুটো বাক্য থাকলে model ভুলটা থেকে উত্তর দিতে পারে, আর উৎসের বাক্য কখনো পাশের বাক্য হয়। দরকারি উত্তর PDF-এর page খুলে মিলিয়ে নিতে হবে।
-- একবারে একটা PDF নিয়ে প্রশ্ন করা যায়, আর আগের প্রশ্ন মনে রাখে না।
+- একবারে একটা PDF নিয়ে প্রশ্ন করা যায়। Agent শেষ ১০ turn মনে রাখে; `/chat` আর `/documents/{id}/ask` আগের প্রশ্ন মনে রাখে না।
 - GPU ৮৫ °C-এর বেশি গরম হলে laptop নিজে speed কমায়, তখন উত্তরে প্রায় ২-৩ গুণ সময় লাগে।
 - `/chat`-এ চিন্তা ৪০ সেকেন্ডে থামালে model কম ভেবে উত্তর দেয়, তাই কঠিন প্রশ্নে ভুলের ঝুঁকি একটু বেশি। এক প্রশ্নে কয়েকটা আলাদা হিসাব চাইলে সব কটা তখন calculator-এ না-ও যেতে পারে।
 - 504 এখনও আসতে পারে, যদি GPU খুব গরম থাকে, model load হতে অনেক দেরি হয় বা কয়েকজন একসাথে প্রশ্ন করে। Ollama একবারে একটা প্রশ্নের উত্তর দেয়, বাকিগুলো লাইনে থাকে।

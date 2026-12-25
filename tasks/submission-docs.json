@@ -1,0 +1,14 @@
+{
+  "task": "submission-docs",
+  "branch": "task/submission-docs",
+  "worker": "Claude (claude-opus-5-6)",
+  "goal": "Submission material for CSE 3200: final report, presentation, demo script, updated README.md and PROGRESS.md.",
+  "scope": ["docs/", "README.md", "PROGRESS.md"],
+  "acceptance_criteria": [
+    "Every number in the report, the slides and PROGRESS.md comes from a saved test run or measurement.",
+    "The report compares the result with the original proposal and names the limits.",
+    "Architecture and workflow diagrams match the code.",
+    "The demo script contains only requests that were tested in the browser with the real models.",
+    "No application code changes."
+  ]
+}
