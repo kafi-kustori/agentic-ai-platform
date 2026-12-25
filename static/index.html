@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intelligent Agentic AI Platform</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f3f5f9; --panel: #ffffff; --text: #18202f; --muted: #4b5565; --border: #d5dbe6;
+    --accent: #1d4ed8; --accent-dark: #173ea8; --accent-soft: #e8efff;
+    --green: #128a45; --red: #b42318; --red-dark: #8f1d14; --red-soft: #fdeceb;
+    --radius: 12px;
+    --font: "Segoe UI", "Nirmala UI", "Noto Sans Bengali", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; font-family: var(--font); font-size: 17px; line-height: 1.5; color: var(--text);
+    background: var(--bg); display: flex; flex-direction: column; overflow: hidden;
+  }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled, label.disabled { cursor: not-allowed; opacity: .55; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  /* Header */
+  .topbar {
+    flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 1.35rem; line-height: 1.25; letter-spacing: -0.01em; }
+  .subtitle { margin: 2px 0 0; font-size: .82rem; color: var(--muted); }
+  .top-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #8a94a6; flex-shrink: 0; }
+  .status.online { color: #0d6b36; font-weight: 600; }
+  .status.online .dot { background: var(--green); box-shadow: 0 0 0 3px rgba(18, 138, 69, .18); }
+  .status.offline { color: #a5281c; font-weight: 600; }
+  .status.offline .dot { background: #c0392b; box-shadow: 0 0 0 3px rgba(192, 57, 43, .18); }
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent;
+    border-radius: 10px; padding: 9px 16px; font-weight: 600; font-size: .92rem; line-height: 1.2;
+    background: #eef1f6; color: var(--text);
+  }
+  .btn:hover:not(:disabled):not(.disabled) { background: #e3e8f1; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled):not(.disabled) { background: var(--accent-dark); }
+  .btn.secondary { background: #fff; border-color: var(--border); }
+  .btn.secondary:hover:not(:disabled) { background: #f1f4f9; }
+  .btn.danger { background: #fff; border-color: #e3a8a2; color: var(--red); }
+  .btn.danger:hover:not(:disabled) { background: var(--red-soft); }
+  .btn.small { padding: 6px 12px; font-size: .85rem; border-radius: 8px; }
+  /* Layout */
+  main {
+    flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 330px minmax(0, 1fr);
+    gap: 16px; padding: 16px 24px 20px; width: 100%; max-width: 1600px; margin: 0 auto;
+  }
+  .sidebar { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; padding-right: 2px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; flex-shrink: 0; }
+  .card h2 { margin: 0 0 10px; font-size: .95rem; font-weight: 700; }
+  /* Upload */
+  .dropzone { border: 2px dashed #b3bed1; border-radius: 10px; padding: 14px 10px; text-align: center; background: #fafbfd; }
+  .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+  .drop-hint { margin: 0 0 8px; font-size: .85rem; color: var(--muted); }
+  .upload-status { margin: 10px 0 0; font-size: .85rem; color: var(--muted); }
+  .upload-status:empty { display: none; }
+  .upload-status.working { color: var(--accent-dark); font-weight: 600; }
+  .upload-status.done { color: #0d6b36; font-weight: 600; overflow-wrap: anywhere; }
+  .upload-error { margin: 10px 0 0; font-size: .85rem; color: var(--red-dark); background: var(--red-soft); border: 1px solid #f2b8b1; border-radius: 8px; padding: 8px 10px; }
+  .doc-empty { margin-top: 10px; font-size: .85rem; color: var(--muted); }
+  .doc-card {
+    margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--accent-soft); border: 1px solid #c3d2fb; border-radius: 10px; padding: 10px 12px;
+  }
+  .doc-info { min-width: 0; }
+  .doc-name { font-weight: 600; font-size: .9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .doc-pages { font-size: .8rem; color: var(--muted); }
+  /* Examples */
+  .examples { display: flex; flex-direction: column; gap: 8px; }
+  .example {
+    text-align: left; width: 100%; background: #f6f8fc; border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 12px; font-size: .88rem; line-height: 1.35; color: var(--text);
+  }
+  .example:hover { background: var(--accent-soft); border-color: #a9bdf5; }
+  /* Chat */
+  .chat {
+    display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel);
+    border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+  }
+  .messages { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .empty-hint { margin: auto; color: var(--muted); font-size: .95rem; text-align: center; padding: 24px; }
+  .bubble { max-width: min(82%, 780px); padding: 11px 15px; border-radius: 16px; overflow-wrap: anywhere; word-break: break-word; }
+  .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 5px; white-space: pre-wrap; }
+  .bubble.answer {
+    align-self: flex-start; background: #fff; border: 1px solid var(--border);
+    border-bottom-left-radius: 5px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  }
+  .bubble.waiting { align-self: flex-start; background: #f1f4f9; border: 1px solid var(--border); color: var(--muted); font-style: italic; }
+  .bubble.error { align-self: flex-start; background: var(--red-soft); border: 1px solid #f0b3ac; color: var(--red-dark); }
+  .answer-text { white-space: pre-wrap; }
+  .plan-wrap { margin-top: 10px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+  .plan-title { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--accent-dark); margin-bottom: 4px; }
+  .plan { margin: 0; padding-left: 22px; font-size: .88rem; }
+  .plan li { margin: 2px 0; }
+  .plan-tool { font-weight: 700; }
+  .chips, .sources { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .sources { flex-direction: column; flex-wrap: nowrap; }
+  .calculation {
+    display: inline-block; background: #eef2ff; border: 1px solid #c7d2fe; color: #1e3a8a;
+    border-radius: 999px; padding: 4px 12px; font-size: .84rem; font-weight: 600;
+  }
+  .calculation.bad { background: var(--red-soft); border-color: #f0b3ac; color: var(--red-dark); }
+  .source { background: #f8fafc; border-left: 4px solid var(--accent); border-radius: 8px; padding: 8px 12px; font-size: .9rem; }
+  .source-title { font-weight: 700; color: var(--accent-dark); font-size: .8rem; }
+  .source-text { margin-top: 2px; font-style: italic; }
+  .meta { margin-top: 8px; font-size: .78rem; color: var(--muted); }
+  .bubble.error .btn.retry { margin-top: 10px; background: #fff; border-color: #d98c84; color: var(--red-dark); }
+  .bubble.error .btn.retry:hover { background: #fff5f4; }
+  /* Composer */
+  .composer { flex-shrink: 0; display: flex; align-items: flex-end; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--border); background: #fbfcfe; }
+  #message {
+    flex: 1; min-height: 46px; max-height: 140px; resize: none; padding: 10px 12px; border: 1px solid #a9b5c8;
+    border-radius: 10px; background: #fff; line-height: 1.4; font-size: .95rem; overflow-y: auto;
+  }
+  #message:focus-visible { outline: 3px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+  #send { min-width: 88px; min-height: 46px; }
+  /* Narrow screens: side panel goes on top */
+  @media (max-width: 860px), (max-height: 560px) {
+    html, body { height: auto; min-height: 100%; overflow: auto; }
+    main { grid-template-columns: 1fr; overflow: visible; padding: 12px; }
+    .sidebar { overflow: visible; }
+    .chat { min-height: 70vh; }
+    .messages { max-height: 60vh; }
+    .bubble { max-width: 92%; }
+  }
+  @media (max-width: 640px) {
+    .topbar { flex-wrap: wrap; padding: 10px 12px; }
+    h1 { font-size: 1.15rem; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <h1>Intelligent Agentic AI Platform</h1>
+    <p class="subtitle">Local AI: Qwen3 + EmbeddingGemma</p>
+  </div>
+  <div class="top-actions">
+    <span id="status" class="status checking" role="status" aria-live="polite" aria-label="Checking server status">
+      <span class="dot" aria-hidden="true"></span><span id="status-text">Checking...</span>
+    </span>
+    <button id="new-chat" type="button" class="btn secondary">New chat</button>
+  </div>
+</header>
+
+<main>
+  <aside class="sidebar" aria-label="Document and example questions">
+    <section class="card" aria-labelledby="upload-title">
+      <h2 id="upload-title">PDF Document</h2>
+      <div id="dropzone" class="dropzone">
+        <p class="drop-hint">Drop a PDF here, or</p>
+        <label for="file" id="upload-label" class="btn primary upload-btn">Upload PDF</label>
+        <input id="file" class="sr-only" type="file" accept="application/pdf,.pdf" aria-label="Upload a PDF document">
+      </div>
+      <p id="upload-status" class="upload-status" role="status" aria-live="polite"></p>
+      <p id="upload-error" class="upload-error" role="alert" hidden></p>
+      <div id="doc-empty" class="doc-empty">No document uploaded.</div>
+      <div id="doc-card" class="doc-card" hidden>
+        <div class="doc-info">
+          <div id="document-name" class="doc-name"></div>
+          <div id="document-pages" class="doc-pages"></div>
+        </div>
+        <button id="remove-document" type="button" class="btn danger small">Remove</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="examples-title">
+      <h2 id="examples-title">Example questions</h2>
+      <div class="examples">
+        <button type="button" class="example">What is 15% of 240?</button>
+        <button type="button" class="example">In one sentence, what is an AI agent?</button>
+        <button type="button" class="example">Who is a private cloud provisioned for?</button>
+        <button type="button" class="example">বাংলাদেশের রাজধানী কী?</button>
+      </div>
+    </section>
+  </aside>
+
+  <section class="chat" aria-label="Chat">
+    <div id="messages" class="messages" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Conversation"></div>
+    <form id="composer" class="composer">
+      <label for="message" class="sr-only">Your message</label>
+      <textarea id="message" rows="1" maxlength="1000" placeholder="Ask a question… (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button id="send" type="submit" class="btn primary">Send</button>
+    </form>
+  </section>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var SESSION_KEY = 'session_id', DOC_KEY = 'document', TIMEOUT_MS = 330000, HEALTH_MS = 15000;
+  var messagesEl = document.getElementById('messages');
+  var messageInput = document.getElementById('message');
+  var sendBtn = document.getElementById('send');
+  var fileInput = document.getElementById('file');
+  var uploadLabel = document.getElementById('upload-label');
+  var dropzone = document.getElementById('dropzone');
+  var uploadStatus = document.getElementById('upload-status');
+  var uploadError = document.getElementById('upload-error');
+  var docCard = document.getElementById('doc-card');
+  var docEmpty = document.getElementById('doc-empty');
+  var documentName = document.getElementById('document-name');
+  var documentPages = document.getElementById('document-pages');
+  var removeBtn = document.getElementById('remove-document');
+  var newChatBtn = document.getElementById('new-chat');
+  var statusEl = document.getElementById('status');
+  var statusText = document.getElementById('status-text');
+  var composer = document.getElementById('composer');
+  var exampleButtons = document.querySelectorAll('.example');
+
+  var sessionId = null, doc = null, busy = false, generation = 0;
+  try { sessionId = sessionStorage.getItem(SESSION_KEY) || null; } catch (e) { sessionId = null; }
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(DOC_KEY) || 'null');
+    if (saved && typeof saved === 'object' && saved.id) {
+      doc = { id: String(saved.id), name: String(saved.name || 'document.pdf'), pages: Number(saved.pages) || 0 };
+    }
+  } catch (e) { doc = null; }
+
+  var emptyHint = el('p', 'empty-hint', 'Ask a question below, or upload a PDF to ask about its content.');
+  messagesEl.appendChild(emptyHint);
+
+  /* ---------- small helpers ---------- */
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function toText(value) {
+    if (value == null) return '';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'object') { try { return JSON.stringify(value); } catch (e) { return String(value); } }
+    return String(value);
+  }
+  function removeEmptyHint() { if (emptyHint && emptyHint.parentNode) emptyHint.parentNode.removeChild(emptyHint); }
+  function scrollToBottom() {
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(function () { messagesEl.scrollTop = messagesEl.scrollHeight; });
+    }
+  }
+  function saveSession(id) {
+    if (typeof id !== 'string' || !id) return;
+    sessionId = id;
+    try { sessionStorage.setItem(SESSION_KEY, id); } catch (e) { /* ignore */ }
+  }
+  function saveDoc() {
+    try {
+      if (doc) sessionStorage.setItem(DOC_KEY, JSON.stringify(doc));
+      else sessionStorage.removeItem(DOC_KEY);
+    } catch (e) { /* ignore */ }
+  }
+  function clearUploadError() { uploadError.hidden = true; uploadError.textContent = ''; }
+  function showUploadError(msg) { uploadError.textContent = msg; uploadError.hidden = false; }
+  function pageLabel(p) { return p === 1 ? '1 page' : p + ' pages'; }
+  function renderDoc() {
+    if (doc) {
+      docCard.hidden = false; docEmpty.hidden = true;
+      documentName.textContent = doc.name; documentName.title = doc.name;
+      documentPages.textContent = pageLabel(doc.pages);
+      removeBtn.disabled = busy;
+    } else {
+      docCard.hidden = true; docEmpty.hidden = false;
+      documentName.textContent = ''; documentPages.textContent = '';
+      removeBtn.disabled = true;
+    }
+  }
+  function forgetDocument() { doc = null; saveDoc(); renderDoc(); }
+  function setBusy(value) {
+    busy = !!value;
+    sendBtn.disabled = busy;
+    fileInput.disabled = busy;
+    uploadLabel.classList.toggle('disabled', busy);
+    uploadLabel.setAttribute('aria-disabled', busy ? 'true' : 'false');
+    removeBtn.disabled = busy || !doc;
+  }
+
+  /* ---------- API layer ---------- */
+  function makeErr(kind, status, detail, sid) {
+    var e = new Error(detail || kind);
+    e.kind = kind; e.status = status || 0; e.detail = detail || ''; e.sid = sid || null;
+    return e;
+  }
+  function defaultDetail(status) {
+    switch (status) {
+      case 404: return 'The document was not found.';
+      case 413: return 'The file is too large. The limit is 10 MB.';
+      case 415: return 'The file is not a PDF.';
+      case 422: return 'The request was not valid.';
+      case 502: return 'The server could not produce a usable answer.';
+      case 503: return 'The local AI model is not running (Ollama).';
+      case 504: return 'The server took too long to answer.';
+      default: return 'Request failed (' + status + ').';
+    }
+  }
+  function detailFromData(data) {
+    if (!data || data.detail == null) return '';
+    var d = data.detail;
+    if (typeof d === 'string') return d;
+    if (Array.isArray(d)) {
+      return d.map(function (item) {
+        return item && typeof item === 'object' && item.msg != null ? String(item.msg) : toText(item);
+      }).join('; ');
+    }
+    return toText(d);
+  }
+  function errorMessage(err) {
+    if (!err) return 'Something went wrong.';
+    if (err.kind === 'network') return 'The server is not running.';
+    if (err.kind === 'timeout') return 'The server did not answer in time (330 seconds).';
+    return err.detail || defaultDetail(err.status || 0);
+  }
+  async function api(path, opts, timeoutMs) {
+    opts = opts || {};
+    var headers = {};
+    if (opts.headers) Object.keys(opts.headers).forEach(function (k) { headers[k] = opts.headers[k]; });
+    if (sessionId) headers['X-Session-ID'] = sessionId;
+    var controller = new AbortController();
+    var timedOut = false;
+    var timer = setTimeout(function () { timedOut = true; controller.abort(); }, timeoutMs || TIMEOUT_MS);
+    var res;
+    try {
+      res = await fetch(path, { method: opts.method || 'GET', headers: headers, body: opts.body, cache: 'no-store', signal: controller.signal });
+    } catch (e) {
+      clearTimeout(timer);
+      if (timedOut || (e && e.name === 'AbortError')) throw makeErr('timeout');
+      throw makeErr('network');
+    }
+    clearTimeout(timer);
+    var sid = null;
+    try { sid = res.headers.get('X-Session-ID'); } catch (e) { sid = null; }
+    if (res.status === 204) return { status: res.status, data: null, sid: sid };
+    var text = await res.text();
+    var data = null;
+    if (text) { try { data = JSON.parse(text); } catch (e) { data = null; } }
+    if (!res.ok) throw makeErr('http', res.status, detailFromData(data) || defaultDetail(res.status), sid);
+    return { status: res.status, data: data, sid: sid };
+  }
+
+  /* ---------- rendering ---------- */
+  function appendUser(text) {
+    removeEmptyHint();
+    var bubble = el('div', 'bubble user');
+    bubble.textContent = text;
+    messagesEl.appendChild(bubble);
+    scrollToBottom();
+  }
+  function appendAnswer(response, steps, sources, seconds) {
+    removeEmptyHint();
+    var bubble = el('div', 'bubble answer');
+    bubble.appendChild(el('div', 'answer-text', response == null || response === '' ? '(empty answer)' : toText(response)));
+    steps = Array.isArray(steps) ? steps : [];
+    sources = Array.isArray(sources) ? sources : [];
+    if (steps.length > 1) {
+      var planWrap = el('div', 'plan-wrap');
+      planWrap.appendChild(el('div', 'plan-title', 'Plan'));
+      var ol = el('ol', 'plan');
+      steps.forEach(function (step) {
+        step = step || {};
+        var li = el('li');
+        li.appendChild(el('span', 'plan-tool', toText(step.tool)));
+        li.appendChild(document.createTextNode(': '));
+        li.appendChild(el('span', 'plan-input', toText(step.input)));
+        ol.appendChild(li);
+      });
+      planWrap.appendChild(ol);
+      bubble.appendChild(planWrap);
+    }
+    var calcSteps = steps.filter(function (s) { return s && s.tool === 'calculator'; });
+    if (calcSteps.length) {
+      var chips = el('div', 'chips');
+      calcSteps.forEach(function (step) {
+        var chip = el('div', 'calculation' + (step.ok === false ? ' bad' : ''),
+          'Calculator: ' + toText(step.input) + (step.ok === false ? ': ' : ' = ') + toText(step.result));
+        chips.appendChild(chip);
+      });
+      bubble.appendChild(chips);
+    }
+    if (sources.length) {
+      var srcWrap = el('div', 'sources');
+      sources.forEach(function (src) {
+        src = src || {};
+        var box = el('div', 'source');
+        box.appendChild(el('div', 'source-title', 'Source: page ' + toText(src.page)));
+        box.appendChild(el('div', 'source-text', '\u201C' + toText(src.text) + '\u201D'));
+        srcWrap.appendChild(box);
+      });
+      bubble.appendChild(srcWrap);
+    }
+    if (seconds != null && seconds !== '') bubble.appendChild(el('div', 'meta', 'Took ' + toText(seconds) + ' s'));
+    messagesEl.appendChild(bubble);
+    scrollToBottom();
+  }
+  function appendError(message, retryText) {
+    removeEmptyHint();
+    var bubble = el('div', 'bubble error');
+    bubble.setAttribute('role', 'alert');
+    bubble.appendChild(el('div', 'error-text', message));
+    if (retryText) {
+      var btn = el('button', 'btn retry small', 'Retry');
+      btn.type = 'button';
+      btn.addEventListener('click', function () {
+        if (busy) return;
+        bubble.remove();
+        sendMessage(retryText, true);
+      });
+      bubble.appendChild(btn);
+    }
+    messagesEl.appendChild(bubble);
+    scrollToBottom();
+  }
+  function createWaiting() {
+    removeEmptyHint();
+    var bubble = el('div', 'bubble waiting', 'Thinking... 0 s');
+    messagesEl.appendChild(bubble);
+    scrollToBottom();
+    return bubble;
+  }
+
+  /* ---------- chat ---------- */
+  async function sendMessage(rawText, isRetry) {
+    if (busy) return;
+    var text = (rawText != null ? rawText : messageInput.value).trim();
+    if (!text) { messageInput.focus(); return; }
+    if (!isRetry) { messageInput.value = ''; appendUser(text); }
+    var gen = generation, docIdAtSend = doc ? doc.id : null;
+    setBusy(true);
+    var waiting = createWaiting();
+    var start = performance.now(), lastSec = 0;
+    var timer = setInterval(function () {
+      var sec = Math.floor((performance.now() - start) / 1000);
+      if (sec !== lastSec) { lastSec = sec; waiting.textContent = 'Thinking... ' + sec + ' s'; }
+    }, 250);
+    try {
+      var result = await api('/agent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, document_id: docIdAtSend })
+      }, TIMEOUT_MS);
+      if (gen !== generation) return;
+      var data = result.data || {};
+      saveSession(data.session_id || result.sid);
+      var seconds = ((performance.now() - start) / 1000).toFixed(1);
+      waiting.remove();
+      appendAnswer(data.response, data.steps, data.sources, seconds);
+    } catch (err) {
+      if (gen !== generation) return;
+      waiting.remove();
+      if (err.sid) saveSession(err.sid);
+      var msg = errorMessage(err);
+      if (err.kind === 'http' && err.status === 404 && docIdAtSend) {
+        forgetDocument();
+        uploadStatus.className = 'upload-status';
+        uploadStatus.textContent = '';
+        msg = msg + ' The document was removed from this page; Retry will ask without it.';
+      }
+      appendError(msg, text);
+    } finally {
+      clearInterval(timer);
+      if (gen === generation) {
+        setBusy(false);
+        if (!messageInput.value) messageInput.focus();
+      }
+    }
+  }
+
+  /* ---------- upload / remove ---------- */
+  async function uploadFile(file) {
+    if (!file || busy) return;
+    clearUploadError();
+    var gen = generation;
+    setBusy(true);
+    var label = 'Uploading ' + file.name + '... ', start = performance.now();
+    uploadStatus.className = 'upload-status working';
+    uploadStatus.textContent = label + '0 s';
+    var timer = setInterval(function () {
+      uploadStatus.textContent = label + Math.floor((performance.now() - start) / 1000) + ' s';
+    }, 1000);
+    try {
+      var form = new FormData();
+      form.append('file', file, file.name);
+      var result = await api('/documents', { method: 'POST', body: form }, TIMEOUT_MS);
+      if (gen !== generation) return;
+      var data = result.data || {};
+      saveSession(data.session_id || result.sid);
+      if (!data.document_id) throw makeErr('http', 502, 'The server did not return a document id.');
+      doc = { id: String(data.document_id), name: file.name, pages: Number(data.pages) || 0 };
+      saveDoc();
+      uploadStatus.className = 'upload-status done';
+      uploadStatus.textContent = 'Uploaded ' + file.name + ' (' + pageLabel(doc.pages) + ').';
+    } catch (err) {
+      if (gen !== generation) return;
+      uploadStatus.className = 'upload-status';
+      uploadStatus.textContent = '';
+      if (err.sid) saveSession(err.sid);
+      showUploadError(errorMessage(err));
+    } finally {
+      clearInterval(timer);
+      if (gen === generation) { setBusy(false); renderDoc(); }
+    }
+  }
+  async function removeDocument() {
+    if (!doc || busy) return;
+    clearUploadError();
+    var gen = generation, target = doc.id;
+    setBusy(true);
+    uploadStatus.className = 'upload-status working';
+    uploadStatus.textContent = 'Removing document...';
+    try {
+      await api('/documents/' + encodeURIComponent(target), { method: 'DELETE' }, 30000);
+      if (gen !== generation) return;
+      forgetDocument();
+      uploadStatus.className = 'upload-status done';
+      uploadStatus.textContent = 'Document removed.';
+    } catch (err) {
+      if (gen !== generation) return;
+      if (err.sid) saveSession(err.sid);
+      if (err.kind === 'http' && err.status === 404) {
+        forgetDocument();
+        uploadStatus.className = 'upload-status done';
+        uploadStatus.textContent = 'The document was already gone; removed it from this page.';
+      } else {
+        uploadStatus.className = 'upload-status';
+        uploadStatus.textContent = '';
+        showUploadError(errorMessage(err));
+      }
+    } finally {
+      if (gen === generation) { setBusy(false); renderDoc(); }
+    }
+  }
+
+  /* ---------- new chat / history ---------- */
+  async function newChat() {
+    var oldSid = sessionId, oldDoc = doc;
+    generation += 1;
+    sessionId = null;
+    try { sessionStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+    doc = null;
+    saveDoc();
+    messagesEl.textContent = '';
+    messagesEl.appendChild(emptyHint);
+    messageInput.value = '';
+    clearUploadError();
+    uploadStatus.className = 'upload-status';
+    uploadStatus.textContent = '';
+    setBusy(false);
+    renderDoc();
+    if (oldSid) {
+      try {
+        await fetch('/conversation', { method: 'DELETE', headers: { 'X-Session-ID': oldSid }, cache: 'no-store' });
+        // Without the old session id nobody can open its document again, so delete it too.
+        if (oldDoc) {
+          await fetch('/documents/' + encodeURIComponent(oldDoc.id), { method: 'DELETE', headers: { 'X-Session-ID': oldSid }, cache: 'no-store' });
+        }
+      } catch (e) { /* ignore */ }
+    }
+    messageInput.focus();
+  }
+  async function loadConversation() {
+    if (!sessionId) return;
+    try {
+      var res = await fetch('/conversation', { headers: { 'X-Session-ID': sessionId }, cache: 'no-store' });
+      if (!res.ok) return;
+      var data = await res.json();
+      var turns = data && Array.isArray(data.turns) ? data.turns : [];
+      turns.forEach(function (turn) {
+        if (!turn) return;
+        if (turn.message != null) appendUser(toText(turn.message));
+        if (turn.response != null) appendAnswer(toText(turn.response), [], [], null);
+      });
+    } catch (e) { /* start empty */ }
+  }
+
+  /* ---------- health ---------- */
+  function setHealth(online) {
+    statusEl.classList.toggle('online', !!online);
+    statusEl.classList.toggle('offline', !online);
+    statusEl.classList.remove('checking');
+    statusText.textContent = online ? 'Online' : 'Offline';
+    var label = online ? 'Server status: online' : 'Server status: offline';
+    statusEl.setAttribute('aria-label', label);
+    statusEl.title = label;
+  }
+  async function checkHealth() {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 5000);
+    try {
+      var res = await fetch('/health', { cache: 'no-store', signal: controller.signal });
+      var ok = res.ok, data = null;
+      try { data = await res.json(); } catch (e) { data = null; }
+      setHealth(ok && data && data.status === 'ok');
+    } catch (e) {
+      setHealth(false);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* ---------- events ---------- */
+  composer.addEventListener('submit', function (e) { e.preventDefault(); sendMessage(); });
+  messageInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    fileInput.value = '';
+    if (f) uploadFile(f);
+  });
+  ['dragenter', 'dragover'].forEach(function (name) {
+    dropzone.addEventListener(name, function (e) {
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      if (!busy) dropzone.classList.add('dragover');
+    });
+  });
+  dropzone.addEventListener('dragleave', function (e) {
+    if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove('dragover');
+  });
+  dropzone.addEventListener('drop', function (e) {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    var files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) uploadFile(files[0]);
+  });
+  removeBtn.addEventListener('click', function () { removeDocument(); });
+  newChatBtn.addEventListener('click', function () { newChat(); });
+  exampleButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      messageInput.value = btn.textContent;
+      messageInput.focus();
+      try { messageInput.setSelectionRange(messageInput.value.length, messageInput.value.length); } catch (e) { /* ignore */ }
+    });
+  });
+
+  /* ---------- start ---------- */
+  renderDoc();
+  setBusy(false);
+  checkHealth();
+  setInterval(checkHealth, HEALTH_MS);
+  loadConversation();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{
+  "task": "frontend",
+  "branch": "task/frontend",
+  "worker": "Token Harbor coder (run_harbor_coder)",
+  "goal": "A small, good-looking web page for the platform: chat with the agent, upload a PDF, see the source page and sentence, the calculator steps and the plan. It is shown to university examiners, must work without internet and must be reliable.",
+  "file": "static/index.html only: one file with inline CSS and plain JavaScript. No libraries, no CDN, no external fonts, images or requests. The FastAPI server serves it at GET / (the reviewer adds that route).",
+  "api": {
+    "health": "GET /health -> 200 {\"status\": \"ok\"}",
+    "agent": "POST /agent, JSON {\"message\": \"text, 1 to 1000 characters\", \"document_id\": \"id or null\"}, header X-Session-ID (leave it out if there is none yet) -> 200 {\"session_id\", \"response\", \"steps\": [{\"tool\": \"calculator\" or \"document\", \"input\", \"result\", \"ok\": true or false}], \"sources\": [{\"page\": 3, \"text\": \"sentence\"}]}. Takes 5 to 100 seconds.",
+    "upload": "POST /documents, multipart form field `file` (a PDF up to 10 MB), header X-Session-ID if there is one -> 201 {\"session_id\", \"document_id\", \"pages\", \"chunks\"}. Takes 1 to 2 seconds per page.",
+    "delete document": "DELETE /documents/{document_id}, header X-Session-ID -> 204",
+    "history": "GET /conversation, header X-Session-ID -> 200 {\"turns\": [{\"message\", \"response\"}]}",
+    "clear": "DELETE /conversation, header X-Session-ID -> 204",
+    "errors": "JSON {\"detail\": \"text\"}; for 422 detail can be a list of {\"msg\": \"text\"}. 404 document gone, 413 too large, 415 not a PDF, 502 unusable answer, 503 Ollama not running, 504 too slow."
+  },
+  "behaviour": [
+    "Keep session_id and the current document (id, file name, pages) in sessionStorage, so every browser tab is its own session and a reload keeps the chat (load it with GET /conversation; if that fails, start empty). Always store the session_id the server returns.",
+    "Header: project title 'Intelligent Agentic AI Platform', a line 'Local AI: Qwen3 + EmbeddingGemma', a status dot from /health (checked at the start and every 15 seconds) and a 'New chat' button that clears the conversation (DELETE), forgets the session and the document and empties the chat.",
+    "Side panel (on top on narrow screens): PDF upload by button and by drag and drop, with progress text; then the file name, the pages and a Remove button. Below it 4 example questions as buttons that fill in the input box: 'What is 15% of 240?', 'In one sentence, what is an AI agent?', 'What are the essential characteristics in this document?', 'বাংলাদেশের রাজধানী কী?'.",
+    "Chat: user messages on the right, answers on the left, line breaks kept. Under an answer: if there is more than one step, a numbered 'Plan' list (tool and input); for every calculator step a chip 'Calculator: <input> = <result>' (red style if ok is false); for every source a box 'Source: page N' with the quoted sentence; a small line with the seconds it took.",
+    "While waiting: a 'Thinking... 12 s' bubble with a running counter, the send button and the upload disabled. Enter sends, Shift+Enter makes a new line. Only one request at a time. Client timeout 330 seconds.",
+    "Errors appear as a red message in the chat with the server's detail text and a Retry button that sends the same message again. If the server cannot be reached: 'The server is not running.' If the document is gone (404), forget it in the page and say so.",
+    "Never put server or user text into innerHTML: use textContent only. Works with Bangla text (font stack with 'Nirmala UI', 'Noto Sans Bengali').",
+    "Accessible: labels, focus outlines, aria-live for new messages, good contrast. Clean modern look, light theme, one accent colour, readable from a projector (base font 17px). Works at 1366x768 without page scrolling: only the message list scrolls.",
+    "Give these elements ids for the automatic test: message (textarea), send, file (input type=file), new-chat, messages, document-name, remove-document, status. Every answer bubble has class 'answer', errors class 'error', calculator chips class 'calculation', source boxes class 'source', the waiting bubble class 'waiting'."
+  ],
+  "acceptance": [
+    "One HTML file under 700 lines, no console errors, no external requests",
+    "All behaviour above works against the real API"
+  ]
+}

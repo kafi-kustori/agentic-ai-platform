@@ -7,6 +7,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import lru_cache
+from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
@@ -19,7 +20,7 @@ from fastapi import (
     HTTPException,
     UploadFile,
 )
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, field_validator
 from starlette.datastructures import Headers
 from starlette.formparsers import MultiPartParser
@@ -452,3 +453,13 @@ def clear_conversation(
 ) -> None:
     """Clear the stored turns of the session."""
     memory.clear(x_session_id)
+
+
+PAGE_PATH = Path(__file__).resolve().parent / "static" / "index.html"
+
+
+@app.get("/", include_in_schema=False)
+def web_page() -> FileResponse:
+    """Serve the web page."""
+    # no-cache: the browser asks again after an update instead of showing the old page.
+    return FileResponse(PAGE_PATH, headers={"Cache-Control": "no-cache"})
