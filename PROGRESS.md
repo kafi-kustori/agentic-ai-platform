@@ -80,7 +80,7 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 - [x] Test: ২৪৫টার মধ্যে ২৪৫টা pass (২২৭টা model ছাড়া, ১৮টা আসল model দিয়ে), আগের ২২০টা test বদলানো হয়নি
 - Branch `task/chat-timeout-investigation`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর ছোট ঠিক করা Claude (model `claude-opus-5-6`)
 
-### ধাপ ৯: Agent, নিজে plan করে আর আগের কথা মনে রাখে (2026-12-25), READY, `main`-এ merge হয়নি
+### ধাপ ৯: Agent, নিজে plan করে আর আগের কথা মনে রাখে (2026-12-25), সম্পন্ন, `main`-এ merge করা
 - [x] নতুন LangGraph agent: request-কে সর্বোচ্চ ৩ ধাপে ভাগ করে, নিজে calculator বা PDF বেছে নেয়, এক ধাপের result পরের ধাপে লাগায়
 - [x] Conversation memory: session-এর শেষ ১০ turn মনে রাখে, এক session অন্যটার কথা দেখে না (proposal-এ memory আছে, তাই বাদ দেওয়া হয়নি)
 - [x] `POST /agent`, `GET /conversation`, `DELETE /conversation`
@@ -89,29 +89,26 @@ PDF নিয়ে প্রশ্ন → user_input → retrieve → ai_respon
 - [x] নতুন test ৭৭টা, ৭৭টাই pass
 - Branch `task/agent-planner-memory`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review, prompt আর ঠিক করা Claude (model `claude-opus-5-6`)
 
-### ধাপ ১০: Web page (2026-12-25), READY, `main`-এ merge হয়নি
+### ধাপ ১০: Web page (2026-12-25), সম্পন্ন, `main`-এ merge করা
 - [x] `http://127.0.0.1:8000`: chat, PDF upload, plan, calculator-এর হিসাব, উৎসের page আর বাক্য, সময়, error হলে Retry, New chat
 - [x] সাধারণ HTML, CSS আর JavaScript, একটা file, internet থেকে কিছু load করে না
 - [x] আসল browser-এ পুরোটা চালিয়ে দেখা (নিচের table), script error নেই
 - [x] নতুন test ১৩টা (৯টা page-এর, ৪টা আসল model দিয়ে agent-এর), ১৩টাই pass
 - Branch `task/frontend`, worker Token Harbor coder, model `deepseek-v4.1-flash`, review আর live test Claude (model `claude-opus-5-6`)
 
-### ধাপ ১১: Submission-এর কাগজপত্র (2026-12-25), READY, `main`-এ merge হয়নি
+### ধাপ ১১: Submission-এর কাগজপত্র (2026-12-25), সম্পন্ন, `main`-এ merge করা
 - [x] Final report, presentation (১২ slide, বাংলা speaker note), demo script, architecture আর workflow diagram: `docs/` folder-এ
 - [x] README আর এই file update
 - [x] পুরো test suite শেষ code-এর উপর: ৩৩৫টার মধ্যে ৩৩৫টা pass (৩১৩টা model ছাড়া, ২২টা আসল model দিয়ে)
 - [x] ইচ্ছা করে ২১টা ভুল বসিয়ে দেখা (agent, memory, API): test ২০টা ধরেছিল, বাকিটার test ঠিক করার পর সেটাও ধরে
 - Branch `task/submission-docs`, Claude নিজে করেছে (model `claude-opus-5-6`)
 
-## READY তালিকা (merge-এর অপেক্ষায়)
+## Merge-এর পরের পরীক্ষা (2026-12-25)
 
-তিনটা branch একটার উপর আরেকটা, তাই শেষেরটা merge করলে তিনটাই আসে।
+শেষ তিনটা branch এই ক্রমে `main`-এ fast-forward merge করা, conflict হয়নি। এখন কোনো branch merge-এর অপেক্ষায় নেই।
 
-| Branch | কী | Worker, model |
-|---|---|---|
-| `task/agent-planner-memory` | Agent, planner, memory | Token Harbor coder, `deepseek-v4.1-flash` |
-| `task/frontend` | Web page, live test | Token Harbor coder, `deepseek-v4.1-flash` |
-| `task/submission-docs` | Report, slide, demo script, README | Claude, `claude-opus-5-6` |
+- [x] `main`-এ পুরো test suite: ৩৩৫টার মধ্যে ৩৩৫টা pass (৩১৩টা model ছাড়া, ২২টা আসল model দিয়ে)
+- [x] `main`-এর server আর আসল browser দিয়ে নিচের ১১টা request আবার: সবগুলোতে ঠিক tool আর ঠিক উত্তর, প্রতিটায় ৩.৮ থেকে ১৬.৮ সেকেন্ড
 
 ## File
 
