@@ -1,0 +1,43 @@
+{
+  "task": "agent-planner-memory",
+  "branch": "task/agent-planner-memory",
+  "worker": "Token Harbor coder (run_harbor_coder)",
+  "goal": "One endpoint, POST /agent, where the agent plans the steps for a request, chooses the tools itself (calculator, uploaded document, or none), runs the steps in order with LangGraph, answers, and remembers the conversation of the session. This closes the gaps with the project proposal: Planner -> Tool Selection -> Tool Execution -> Memory Update -> Final Response.",
+  "rules": [
+    "Additions only: /chat, /documents and every existing file except api.py stay byte for byte as they are. In api.py only add code; do not change existing lines except imports.",
+    "No new packages. No git commands that change anything. No network, no installs. Never call Ollama.",
+    "Follow the style of document_agent.py and document_store.py: type hints, short docstrings, double quotes, lines up to 88 characters, comments only where the reason is not obvious."
+  ],
+  "memory.py": [
+    "class Turn(TypedDict): message: str (what the user typed), question: str (the request in English, complete without the conversation), response: str (what the user saw), english: str (the English answer).",
+    "DATABASE_PATH = <project>/data/conversations.db. class ConversationMemory(path: Path = DATABASE_PATH) with SQLite, written like DocumentStore: a new connection per call with closing(...), PRAGMA secure_delete = ON, CREATE TABLE IF NOT EXISTS turns (id INTEGER PRIMARY KEY, session_id, message, question, response, english, created_at) and an index on session_id.",
+    "Methods: add(session_id: str, turn: Turn) -> None; last(session_id: str, limit: int) -> list[Turn] (the newest `limit` turns, oldest first); clear(session_id: str) -> None. Every method only sees the given session."
+  ],
+  "agent.py": [
+    "Constants MAX_STEPS = 3, HISTORY_TURNS = 3, MAX_HISTORY_CHARS = 300 (per question and per answer), PLANNER_PROMPT, DOCUMENT_TOOL, EXPRESSION_PROMPT, ANSWER_PROMPT. The reviewer tunes the prompt texts with the real model at the same time, so tests must not check their wording.",
+    "class PlannedStep(TypedDict): tool: str ('calculator' or 'document'), input: str. class Step(PlannedStep): result: str, ok: bool.",
+    "class AgentState(TypedDict, total=False): session_id, document_id (str | None), message, history: list[Turn], question, plan: list[PlannedStep], steps: list[Step] (finished steps), sources: list[Excerpt], response, english.",
+    "def build_agent(store: DocumentStore, memory: ConversationMemory, llm: Runnable | None = None, document_workflow: Any = None) returns the compiled LangGraph graph. Defaults: get_document_llm() from document_agent and build_workflow(retriever=store.search) from workflow. The nodes are async.",
+    "Every model call goes through one helper: async def _ask(model, system: str, prompt: str, schema: dict) -> dict | None. It sends [SystemMessage(system), HumanMessage(prompt), AIMessage(content='<think>\\n\\n</think>\\n\\n')] with format=schema, parses reply.text as JSON and returns None if it is not an object.",
+    "Node 'recall': history = memory.last(session_id, HISTORY_TURNS).",
+    "Node 'planner': if there is a document_id, look up store.search(session_id, document_id, message) and show the first 300 characters of the best excerpt in the prompt, wrapped with _excerpt_block from document_agent. The prompt also has the conversation ('User: ' + question, 'Assistant: ' + english, each cut to MAX_HISTORY_CHARS) and the request. Schema: question (string, maxLength 300), steps (array, maxItems MAX_STEPS, items: tool (enum: 'calculator', plus 'document' only if there is a document), input (string, maxLength 200)). If the reply is unusable: question = message and an empty plan; planning must never make a request fail. Drop steps with an unknown tool or an empty input and keep at most MAX_STEPS.",
+    "Router after 'planner', 'calculator' and 'document': the tool of the next planned step, or 'answer' when len(steps) == len(plan). Use add_conditional_edges with a list of the targets so that draw_mermaid() shows all of them.",
+    "Node 'calculator': if the input is plain arithmetic (only digits, spaces and . + - * / ( )), use it; otherwise ask the model for {'expression': string maxLength 100} with EXPRESSION_PROMPT, the question, the finished steps with their results and the step's input. Run calculate(expression) from calculator.py. On CalculatorError (also when the model gave no expression) the step has ok=False and the error text as result. The finished step's input is the expression that was really used.",
+    "Node 'document': run document_workflow.ainvoke({'user_input': text, 'session_id': ..., 'document_id': ...}), where text is the step's input, or f'{message} ({input})' if the user's message has Bangla letters (use _language from document_agent). result = its 'response'; ok = its 'source' is not None; add the source to `sources` if it is not None and not there yet.",
+    "Node 'answer': if the plan was exactly one document step, its result already is the checked final answer: response = result, english = the part after '\\n\\nEnglish: ' if there is one, else the whole text; no model call. Otherwise ask the model with ANSWER_PROMPT for answer_in_english (maxLength 1200, or 400 if a Bangla answer follows) and, only if the user's message is in Bangla, answer_in_bangla (maxLength 400). The prompt has the conversation, the finished steps with results, and the request. response = english, or f'{bangla}\\n\\nEnglish: {english}' if _is_usable_bangla(bangla). If the reply is unusable or the English answer is empty, raise ModelAnswerError (document_agent), which the API already turns into 502.",
+    "Node 'remember': memory.add(session_id, {message, question, response, english}).",
+    "Graph: START -> recall -> planner -> (calculator | document | answer), calculator and document -> the same choice, answer -> remember -> END."
+  ],
+  "api.py": [
+    "get_memory() and get_agent_workflow() with lru_cache like get_store(); get_agent_workflow returns build_agent(get_store(), get_memory()).",
+    "MAX_MESSAGE_CHARS = 1000. class AgentRequest: message (stripped, 1 to MAX_MESSAGE_CHARS characters, clear error texts as in QuestionRequest), document_id: str | None = None. class AgentStep: tool, input, result, ok. class AgentReply: session_id, response, steps: list[AgentStep], sources: list[Source].",
+    "POST /agent, header X-Session-ID optional (SESSION_HEADER, new id with secrets.token_urlsafe(32) if it is missing). 404 like ask_document if a document_id is given that the session does not own. Run the graph inside ollama_errors(MODEL_TIMEOUT_SECONDS).",
+    "GET /conversation (X-Session-ID required) returns {'turns': [{'message', 'response'}]} with the last 50 turns, oldest first. DELETE /conversation (X-Session-ID required) clears them, 204."
+  ],
+  "tests": [
+    "Offline only, with fakes: test_memory.py, test_agent.py, test_agent_api.py. Use tmp_path for databases, asyncio.run for async code (there is no pytest-asyncio), TestClient with app.dependency_overrides for the API and clean the overrides up. FakeEmbeddings in test_document_store.py and make_pdf in test_pdf_reader.py can be reused.",
+    "Memory: order, limit, clear, two sessions never see each other's turns, survives a new ConversationMemory on the same file.",
+    "Agent: no tool; one calculation; a calculation that needs the result of a document step (expression written by the model); one document step makes no extra answer call and returns the source; document then calculator run in the planned order; more than MAX_STEPS and unknown tools are dropped; 'document' is not offered without a document_id; an unusable plan still gets an answer; division by zero gives ok=False and still an answer; the second question's prompts contain the first turn of the same session and never one of another session; Bangla message gives Bangla plus the 'English:' line; unusable answer raises ModelAnswerError and nothing is remembered.",
+    "API: new session id, reuse of a given one, 404 for a document of another session, 422 for empty and too long messages and a malformed session header, 502, 503 and 504, both /conversation endpoints; the existing endpoints still exist."
+  ]
+}
