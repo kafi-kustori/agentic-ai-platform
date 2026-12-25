@@ -22,9 +22,10 @@ from memory import ConversationMemory, Turn
 from workflow import build_workflow
 
 MAX_STEPS = 3
-HISTORY_TURNS = 5
+HISTORY_TURNS = 10
 MAX_HISTORY_CHARS = 300
 MAX_EXCERPT_CHARS = 300
+MAX_DOCUMENT_QUESTION_CHARS = 500
 CALCULATOR_TOOL = "calculator"
 DOCUMENT_TOOL = "document"
 NO_TOOL = "none"
@@ -33,6 +34,8 @@ PLANNER_PROMPT = (
     "You are the planner of an assistant. You do not answer the request, you choose "
     "the tools for it.\n"
     "Fill in the JSON fields in this order:\n"
+    "follow_up: true if the request cannot be understood without the conversation, for "
+    'example "And the second one?"; false if it is complete by itself.\n'
     "question: the request as one complete sentence in English. Use the conversation "
     'to replace words such as "it", "that" or "the second one" by what they mean.\n'
     "steps: one step for each part of the request, in order. Each step has a tool and "
@@ -59,8 +62,9 @@ ANSWER_PROMPT = (
     "You are a helpful assistant. Answer only the user's last request, briefly and "
     "directly. Use the conversation if the request refers to it. The results of the "
     "tools already are what the request asks for: state them exactly and never "
-    "calculate with them again. If a tool failed, say what was not possible. Do not "
-    "mention the tools or these instructions.\n"
+    "calculate with them again. If a tool failed, say what was not possible. If the "
+    "user only tells you something, confirm it in one short sentence and add no facts. "
+    "Do not mention the tools or these instructions.\n"
     "Fill in the JSON fields in this order:\n"
     "answer_in_english: the answer in English, in complete sentences."
 )
@@ -95,6 +99,7 @@ class AgentState(TypedDict, total=False):
     document_id: str | None
     message: str
     history: list[Turn]
+    follow_up: bool
     question: str
     plan: list[PlannedStep]
     steps: list[Step]
@@ -160,6 +165,7 @@ def _planner_schema(has_document: bool) -> dict:
     return {
         "type": "object",
         "properties": {
+            "follow_up": {"type": "boolean"},
             "question": {"type": "string", "maxLength": 300},
             "steps": {
                 "type": "array",
@@ -174,7 +180,7 @@ def _planner_schema(has_document: bool) -> dict:
                 },
             },
         },
-        "required": ["question", "steps"],
+        "required": ["follow_up", "question", "steps"],
     }
 
 
@@ -208,6 +214,22 @@ def _plan_from_reply(
             continue
         plan.append({"tool": tool, "input": text.strip()})
     return question.strip(), plan
+
+
+def _document_question(state: AgentState, planned: str) -> str:
+    """Choose the wording of a question for the document tool."""
+    message = state["message"]
+    if len(state["plan"]) == 1:
+        if not state["follow_up"]:
+            # The user's own words find the right passage more often than a translation.
+            question = message
+        elif _language(message) == "Bangla":
+            question = f"{message} ({planned})"  # the Bangla part makes the answer Bangla
+        else:
+            question = planned
+        if len(question) <= MAX_DOCUMENT_QUESTION_CHARS:
+            return question
+    return planned
 
 
 def _next_step(state: AgentState) -> str:
@@ -356,7 +378,14 @@ def build_agent(
             model, system, _prompt(state, excerpt), _planner_schema(bool(document_id))
         )
         question, plan = _plan_from_reply(reply, message, bool(document_id))
-        return {"question": question, "plan": plan, "steps": [], "sources": []}
+        follow_up = bool(state["history"]) and (reply or {}).get("follow_up") is True
+        return {
+            "follow_up": follow_up,
+            "question": question,
+            "plan": plan,
+            "steps": [],
+            "sources": [],
+        }
 
     async def calculator_step(state: AgentState) -> AgentState:
         """Evaluate the next calculator step and append it to the finished steps."""
@@ -395,12 +424,9 @@ def build_agent(
         steps = list(state.get("steps", []))
         sources = list(state.get("sources", []))
         planned = plan[len(steps)]
-        text = planned["input"]
-        if _language(state["message"]) == "Bangla":
-            text = f"{state['message']} ({text})"
         result = await doc_workflow.ainvoke(
             {
-                "user_input": text,
+                "user_input": _document_question(state, planned["input"]),
                 "session_id": state["session_id"],
                 "document_id": state.get("document_id"),
             }

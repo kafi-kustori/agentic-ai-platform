@@ -411,19 +411,19 @@ def test_only_the_last_turns_are_used_as_history(memory, store):
             "session-1",
             {
                 "message": f"m{number}",
-                "question": f"Q{number}",
+                "question": f"Q{number}?",
                 "response": f"R{number}",
-                "english": f"E{number}",
+                "english": f"E{number}.",
             },
         )
     model = ScriptedModel([planner_reply("Next?", []), answer_reply("Done.")])
     run(model, memory, store, message="next")
     prompt = human_text(model.inputs[0])
-    assert "Q1" not in prompt
-    assert "E1" not in prompt
+    assert "Q1?" not in prompt
+    assert "E1." not in prompt
     for number in range(2, HISTORY_TURNS + 2):
-        assert f"Q{number}" in prompt
-        assert f"E{number}" in prompt
+        assert f"Q{number}?" in prompt
+        assert f"E{number}." in prompt
 
 
 def test_bangla_message_gives_bangla_and_english_line(memory, store):
@@ -455,25 +455,39 @@ def test_unusable_bangla_falls_back_to_english(memory, store):
     assert result["response"] == "Dhaka is the capital."
 
 
-def test_bangla_message_is_added_to_document_step_input(memory, store):
+LONG_QUESTION = "Which page? " * 45
+
+
+@pytest.mark.parametrize(
+    ("message", "follow_up", "earlier_turn", "expected"),
+    [
+        ("How many pages?", False, True, "How many pages?"),
+        ("How many pages?", True, False, "How many pages?"),
+        ("And the second one?", True, True, "page count"),
+        (BANGLA_QUESTION, False, True, BANGLA_QUESTION),
+        (BANGLA_QUESTION, True, True, f"{BANGLA_QUESTION} (page count)"),
+        (LONG_QUESTION, False, True, "page count"),
+    ],
+)
+def test_wording_of_the_document_question(
+    memory, store, message, follow_up, earlier_turn, expected
+):
+    if earlier_turn:
+        turn = {"message": "m", "question": "Q", "response": "R", "english": "E"}
+        memory.add("session-1", turn)
     stored = asyncio.run(store.add("session-1", [EXCERPT["text"]]))
     doc = FakeDocumentWorkflow([{"response": EXCERPT["text"], "source": EXCERPT}])
-    model = ScriptedModel(
-        [
-            planner_reply(
-                "How many pages?", [{"tool": "document", "input": "page count"}]
-            )
-        ]
-    )
+    plan = planner_reply("Pages?", [{"tool": "document", "input": "page count"}])
+    model = ScriptedModel([{**plan, "follow_up": follow_up}])
     run(
         model,
         memory,
         store,
-        message=BANGLA_QUESTION,
+        message=message,
         document_id=stored.document_id,
         document_workflow=doc,
     )
-    assert doc.inputs[0]["user_input"] == f"{BANGLA_QUESTION} (page count)"
+    assert doc.inputs[0]["user_input"] == expected
 
 
 @pytest.mark.parametrize(
