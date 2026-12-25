@@ -4,7 +4,7 @@ import json
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
-from agent import HISTORY_TURNS, MAX_STEPS, build_agent
+from agent import MAX_STEPS, build_agent
 from document_agent import ModelAnswerError
 from document_store import DocumentStore
 from memory import ConversationMemory
@@ -405,8 +405,8 @@ def test_second_question_sees_only_its_own_session_history(memory, store):
         assert "Other answer." not in prompt
 
 
-def test_only_the_last_turns_are_used_as_history(memory, store):
-    for number in range(1, HISTORY_TURNS + 2):
+def test_only_the_last_ten_turns_are_used_as_history(memory, store):
+    for number in range(1, 12):
         memory.add(
             "session-1",
             {
@@ -421,7 +421,7 @@ def test_only_the_last_turns_are_used_as_history(memory, store):
     prompt = human_text(model.inputs[0])
     assert "Q1?" not in prompt
     assert "E1." not in prompt
-    for number in range(2, HISTORY_TURNS + 2):
+    for number in range(2, 12):
         assert f"Q{number}?" in prompt
         assert f"E{number}." in prompt
 
