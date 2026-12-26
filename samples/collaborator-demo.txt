@@ -1,0 +1,3 @@
+Sample collaborator contribution
+
+This file is a harmless placeholder for testing a GitHub collaborator workflow.
